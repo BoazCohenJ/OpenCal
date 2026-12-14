@@ -3,7 +3,9 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EventPill } from '../components/EventPill';
 import { COMPACT_LANE_HEIGHT, COMPACT_MAX_SCALE, DESKTOP_LANE_HEIGHT, SpanBar } from '../components/SpanBar';
+import { getSetting, setSetting } from '../services/database';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
+import { MONTH_ROW_HEIGHT_KEY } from '../services/settingKeys';
 import { createStyles, fonts } from '../theme';
 import { dayKey, WEEK_STARTS_ON } from '../utils/dates';
 import { useDesktop } from '../utils/desktop';
@@ -14,9 +16,15 @@ const CELL_HEAD = 23;
 const CELL_HEAD_DESKTOP = 31;
 const DEFAULT_CAPACITY = 3;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
-// Every month page has the same row height. New pages start from the last one measured, so they
-// render once with the right number of pill rows instead of again after their first layout.
-let knownRowHeight = 0;
+// Every month page has the same row height. New pages start from the last one measured (kept on the
+// device, so this holds from launch), so they render once with the right number of pill rows
+// instead of again after their first layout.
+let knownRowHeight: number | null = null;
+const rememberedRowHeight = (): number => (knownRowHeight ??= getSetting<number>(MONTH_ROW_HEIGHT_KEY, 0));
+function rememberRowHeight(height: number): void {
+  if (Math.round(height) !== Math.round(rememberedRowHeight())) setSetting(MONTH_ROW_HEIGHT_KEY, height);
+  knownRowHeight = height;
+}
 
 /** Memoized: the pages beside the current one keep their props while swiping, so they skip rendering. */
 export const MonthView = React.memo(function MonthView({
@@ -32,8 +40,15 @@ export const MonthView = React.memo(function MonthView({
   const desktop = useDesktop();
   const LANE = desktop ? DESKTOP_LANE_HEIGHT : COMPACT_LANE_HEIGHT;
   // As many pill rows as the cells are tall: the week rows share the height, so measure one.
-  const [rowHeight, setRowHeight] = useState(() => knownRowHeight);
-  const capacity = rowHeight > 0 ? Math.max(1, Math.floor((rowHeight - (desktop ? CELL_HEAD_DESKTOP : CELL_HEAD)) / LANE)) : DEFAULT_CAPACITY;
+  const [rowHeight, setRowHeight] = useState(rememberedRowHeight);
+  const capacityFor = (height: number) =>
+    height > 0 ? Math.max(1, Math.floor((height - (desktop ? CELL_HEAD_DESKTOP : CELL_HEAD)) / LANE)) : DEFAULT_CAPACITY;
+  const capacity = capacityFor(rowHeight);
+  // Only the number of pill rows matters, so a measured height that fits as many rows renders nothing.
+  const measured = (height: number) => {
+    rememberRowHeight(height);
+    setRowHeight((prev) => (prev > 0 && capacityFor(prev) === capacityFor(height) ? prev : height));
+  };
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month), { weekStartsOn: WEEK_STARTS_ON });
     return Array.from({ length: 42 }, (_, i) => addDays(start, i));
@@ -84,7 +99,7 @@ export const MonthView = React.memo(function MonthView({
         ))}
       </View>
       {weeks.map(({ week, shownLanes, segments, hidden }, wi) => (
-        <View key={wi} style={styles.week} onLayout={wi === 0 ? (e) => setRowHeight((knownRowHeight = e.nativeEvent.layout.height)) : undefined}>
+        <View key={wi} style={styles.week} onLayout={wi === 0 ? (e) => measured(e.nativeEvent.layout.height) : undefined}>
           {week.map((d, col) => {
             const list = byDay.get(dayKey(d)) ?? [];
             const room = capacity - shownLanes;

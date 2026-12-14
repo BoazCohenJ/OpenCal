@@ -282,6 +282,9 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, []);
 
+  // Set once the first (delayed) planning pass has run; until then a foreground event is the launch
+  // itself, which that pass already covers.
+  const remindersPlanned = useRef(false);
   // Keep scheduled reminders in sync with data and prefs (debounced). Asking for permission here
   // is fine: it only happens once reminders actually exist, and the OS shows the prompt at most once.
   useEffect(() => {
@@ -289,7 +292,10 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     let task: { cancel: () => void } | undefined;
     // Planning expands every event with a reminder, so let startup animations and taps finish first.
     const id = setTimeout(() => {
-      task = InteractionManager.runAfterInteractions(() => void refreshReminders({ askPermission: true }));
+      task = InteractionManager.runAfterInteractions(() => {
+        remindersPlanned.current = true;
+        void refreshReminders({ askPermission: true });
+      });
     }, 800);
     return () => {
       clearTimeout(id);
@@ -302,7 +308,8 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready || error) return;
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refreshReminders();
+      // Android reports 'active' right after a cold start too; skip it so planning waits for the first frame.
+      if (state === 'active' && remindersPlanned.current) void refreshReminders();
     });
     return () => sub.remove();
   }, [ready, error, refreshReminders]);

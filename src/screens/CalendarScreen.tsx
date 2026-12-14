@@ -233,6 +233,18 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   // the neighbour in instead of revealing blank space.
   const [pageWidth, setPageWidth] = useState(0);
   const paging = mode !== 'schedule' && pageWidth > 0;
+  // The pages beside the current one wait until the first screen is drawn and the JS thread is idle,
+  // so they don't add to startup. A swipe before then waits for them (see step).
+  const [neighboursReady, setNeighboursReady] = useState(false);
+  useEffect(() => {
+    if (!paging || neighboursReady) return;
+    if (typeof requestIdleCallback !== 'function') {
+      const id = setTimeout(() => setNeighboursReady(true), 300);
+      return () => clearTimeout(id);
+    }
+    const id = requestIdleCallback(() => setNeighboursReady(true), { timeout: 1000 });
+    return () => cancelIdleCallback(id);
+  }, [paging, neighboursReady]);
   const [pageOrigin] = useState(() => cursor);
   const [pan] = useState(() => new Animated.Value(0));
   // Activate the already mounted destination first; build the new offscreen neighbour afterward.
@@ -240,7 +252,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   // Retained pages keep the same dates and occurrence arrays; memoized month grids skip rendering.
   const [pageCache] = useState(createPageCache);
   const pages = useMemo(() => {
-    const cursors = paging ? [-1, 0, 1].map((offset) => shiftCursor(mode, deferredCursor, offset)) : [cursor];
+    const cursors = paging && neighboursReady ? [-1, 0, 1].map((offset) => shiftCursor(mode, deferredCursor, offset)) : [cursor];
     if (!cursors.some((c) => pageKey(mode, c) === pageKey(mode, cursor))) cursors.push(cursor);
     const built = cursors.map((c) => {
       const key = pageKey(mode, c);
@@ -252,7 +264,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     });
     pageCache.keepOnly(built.map((p) => `${mode}:${p.key}`));
     return built;
-  }, [pageCache, paging, mode, cursor, deferredCursor, pageOrigin, viewOccurrences]);
+  }, [pageCache, paging, neighboursReady, mode, cursor, deferredCursor, pageOrigin, viewOccurrences]);
   const currentKey = `${mode}:${pageKey(mode, cursor)}`;
   const position = pagePosition(mode, cursor, pageOrigin);
   const sliding = useRef(false);
@@ -963,17 +975,12 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           <ScheduleView start={cursor} getOccurrences={viewOccurrences} onPressEvent={openEvent} onPressDay={openDay} onToggleFold={toggleFold} />
         ) : (
           <View style={styles.flex} onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
-            {paging ? (
-              <View style={styles.flex}>
-                {pages.map((page) => (
-                  <CalendarPage key={`${mode}:${page.key}`} pan={pan} position={page.position} width={pageWidth} active={page.offset === 0}>
-                    {renderPage(page)}
-                  </CalendarPage>
-                ))}
-              </View>
-            ) : (
-              renderPage(pages[0]!)
-            )}
+            {/* The same tree before and after the width is known, so the first page isn't mounted twice. */}
+            {pages.map((page) => (
+              <CalendarPage key={`${mode}:${page.key}`} pan={pan} position={page.position} width={pageWidth} active={page.offset === 0}>
+                {renderPage(page)}
+              </CalendarPage>
+            ))}
           </View>
         )}
       </Animated.View>

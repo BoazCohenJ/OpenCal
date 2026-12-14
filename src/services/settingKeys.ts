@@ -12,3 +12,5 @@ export const DEFAULT_CALENDAR_KEY = 'defaultCalendarId';
 export const ONBOARDING_DONE_KEY = 'onboardingDone';
 /** "Show all events" in the View menu: unfolds every folded calendar. Per device, never synced. */
 export const SHOW_ALL_EVENTS_KEY = 'showAllEvents';
+/** Measured height of a Month week row, so Month draws once at the right size on launch. Per device, never synced. */
+export const MONTH_ROW_HEIGHT_KEY = 'monthRowHeight';
