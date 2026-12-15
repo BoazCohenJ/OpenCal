@@ -17,6 +17,7 @@ import * as db from '../services/database';
 import { isFloating, migrateLegacyAllDay, withStoredTimes } from '../services/eventTimes';
 import { rescheduleReminders, type ScheduleResult } from '../services/notifications';
 import { expandEvents, getEffectiveColor, type Occurrence } from '../services/occurrences';
+import { syncEqual } from '../services/syncEqual';
 import {
   BIRTHDAYS_KEY,
   COLOR_RULES_KEY,
@@ -46,7 +47,7 @@ function keepUnchanged<T extends { id: string }>(prev: T[], fresh: T[]): T[] {
   let same = prev.length === fresh.length;
   const next = fresh.map((x, i) => {
     const old = byId.get(x.id);
-    if (old && JSON.stringify(old) === JSON.stringify(x)) {
+    if (old && syncEqual(old, x)) {
       if (prev[i] !== old) same = false;
       return old;
     }
@@ -316,14 +317,32 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   }, [ready, error, events, calendarsById, notificationPrefs, refreshReminders]);
 
   // Only the next `horizonDays` are queued, so top the queue up (and pick up permission changes
-  // made in system settings) whenever the app returns to the foreground.
+  // made in system settings) whenever the app returns to the foreground — after initial taps settle.
   useEffect(() => {
     if (!ready || error) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let task: { cancel: () => void } | undefined;
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      task?.cancel();
+      task = undefined;
+    };
     const sub = AppState.addEventListener('change', (state) => {
+      cancel();
       // Android reports 'active' right after a cold start too; skip it so planning waits for the first frame.
-      if (state === 'active' && remindersPlanned.current) void refreshReminders();
+      if (state === 'active' && remindersPlanned.current) {
+        timer = setTimeout(() => {
+          task = InteractionManager.runAfterInteractions(() => {
+            void refreshReminders();
+          });
+        }, 500);
+      }
     });
-    return () => sub.remove();
+    return () => {
+      cancel();
+      sub.remove();
+    };
   }, [ready, error, refreshReminders]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {

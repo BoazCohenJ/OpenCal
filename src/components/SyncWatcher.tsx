@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, InteractionManager } from 'react-native';
 import { useCalendarContext } from '../context/CalendarContext';
 import { getInboxCount, refreshInboxCount, subscribeInboxCount } from '../services/inbox';
 import { getSyncConfig, getSyncStatus, subscribeSyncStatus, syncNow, type SyncStatus } from '../services/sync';
@@ -39,14 +39,33 @@ export function SyncWatcher() {
   const seenVersion = useRef(dataVersion);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let task: { cancel: () => void } | undefined;
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      task?.cancel();
+      task = undefined;
+    };
+    const schedule = (delayMs: number) => {
+      cancel();
+      timer = setTimeout(() => {
+        task = InteractionManager.runAfterInteractions(() => {
+          void syncIfSetUp();
+        });
+      }, delayMs);
+    };
     lastForegroundSync.current = Date.now();
-    void syncIfSetUp();
+    schedule(400);
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active' || Date.now() - lastForegroundSync.current < FOREGROUND_INTERVAL_MS) return;
       lastForegroundSync.current = Date.now();
-      void syncIfSetUp();
+      schedule(400);
     });
-    return () => sub.remove();
+    return () => {
+      cancel();
+      sub.remove();
+    };
   }, []);
 
   // Every sync is a chance the assistant changed something; the server says how many are waiting.

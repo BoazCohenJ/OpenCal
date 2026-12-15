@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { InteractionManager } from 'react-native';
 import { scheduleWidgetRefresh } from '../../modules/opencal-notifications';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { Calendar } from '../models/Calendar';
@@ -40,8 +41,16 @@ export function WidgetWatcher() {
   useEffect(() => {
     const delay = launched.current ? DEBOUNCE_MS : LAUNCH_DELAY_MS;
     launched.current = true;
-    const id = setTimeout(() => void refreshWidgets(), delay);
-    return () => clearTimeout(id);
+    let task: { cancel: () => void } | undefined;
+    const id = setTimeout(() => {
+      task = InteractionManager.runAfterInteractions(() => {
+        void refreshWidgets();
+      });
+    }, delay);
+    return () => {
+      clearTimeout(id);
+      task?.cancel();
+    };
   }, [events, calendars, visibleCalendarIds, birthdays, colorRules, themeMode]);
   return null;
 }

@@ -71,11 +71,12 @@ export function Sheet({
   useEffect(() => {
     if (!mounted) return;
     if (visible) {
+      progress.stopAnimation();
       dragY.setValue(0);
-      Animated.spring(progress, { toValue: 1, useNativeDriver: true, damping: 22, stiffness: 240, mass: 0.9 }).start();
+      Animated.spring(progress, { toValue: 1, useNativeDriver: true, isInteraction: false, damping: 22, stiffness: 240, mass: 0.9 }).start();
       return;
     }
-    Animated.timing(progress, { toValue: 0, duration: 190, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(progress, { toValue: 0, duration: 190, easing: Easing.in(Easing.cubic), useNativeDriver: true, isInteraction: false }).start();
     // Unmount on a timer rather than the animation callback, which never fires if frames are paused
     // (app in background). Reopening before it fires cancels it via the effect cleanup.
     const id = setTimeout(() => setMounted(false), 210);
@@ -93,8 +94,10 @@ export function Sheet({
     return () => document.removeEventListener('keydown', onKey);
   }, [visible]);
 
+  if (!mounted) return null;
+
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.root, desktop && styles.rootDesktop]}>
         <Animated.View style={[styles.backdrop, { opacity: progress }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />

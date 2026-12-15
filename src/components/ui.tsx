@@ -46,7 +46,7 @@ export function PressableScale({
 }) {
   const scale = useState(() => new Animated.Value(1))[0];
   const to = (value: number) =>
-    Animated.spring(scale, { toValue: value, useNativeDriver: true, speed: 40, bounciness: value === 1 ? 8 : 0 }).start();
+    Animated.spring(scale, { toValue: value, useNativeDriver: true, isInteraction: false, speed: 40, bounciness: value === 1 ? 8 : 0 }).start();
   return (
     <Pressable
       {...rest}

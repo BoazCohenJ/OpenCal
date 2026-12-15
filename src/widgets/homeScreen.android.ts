@@ -10,7 +10,7 @@ let turn: Promise<unknown> = Promise.resolve();
  * get handled in between instead of waiting for every widget on the home screen.
  */
 function renderInTurn(info: WidgetInfo) {
-  const run = turn.then(() => new Promise((resolve) => setTimeout(resolve, 0))).then(() => renderCalendarWidget(info));
+  const run = turn.then(() => new Promise((resolve) => setTimeout(resolve, 16))).then(() => renderCalendarWidget(info));
   turn = run.catch(() => undefined);
   return run;
 }

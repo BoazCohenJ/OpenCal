@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, InteractionManager } from 'react-native';
 import { useCalendarContext } from '../context/CalendarContext';
 import {
   dueSubscriptions,
@@ -54,19 +54,36 @@ export function SubscriptionWatcher() {
 
   useEffect(() => {
     if (!ready) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let task: { cancel: () => void } | undefined;
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      task?.cancel();
+      task = undefined;
+    };
     const run = () => {
-      // One at a time, so each refresh plans against the events the previous one wrote.
-      void (async () => {
-        for (const calendar of dueSubscriptions(calendarsRef.current)) {
-          await refreshRef.current(calendar).catch((e) => console.warn('Calendar refresh failed', calendar.name, e));
-        }
-      })();
+      cancel();
+      // Let the first frame and initial taps finish before downloading and parsing .ics feeds.
+      timer = setTimeout(() => {
+        task = InteractionManager.runAfterInteractions(() => {
+          // One at a time, so each refresh plans against the events the previous one wrote.
+          void (async () => {
+            for (const calendar of dueSubscriptions(calendarsRef.current)) {
+              await refreshRef.current(calendar).catch((e) => console.warn('Calendar refresh failed', calendar.name, e));
+            }
+          })();
+        });
+      }, 1200);
     };
     run();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') run();
     });
-    return () => sub.remove();
+    return () => {
+      cancel();
+      sub.remove();
+    };
   }, [ready, feedKey]);
 
   return null;

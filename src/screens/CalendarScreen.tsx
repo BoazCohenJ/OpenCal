@@ -17,7 +17,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
-import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -233,18 +233,21 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   // the neighbour in instead of revealing blank space.
   const [pageWidth, setPageWidth] = useState(0);
   const paging = mode !== 'schedule' && pageWidth > 0;
-  // The pages beside the current one wait until the first screen is drawn and the JS thread is idle,
-  // so they don't add to startup. A swipe before then waits for them (see step).
-  const [neighboursReady, setNeighboursReady] = useState(false);
+  // The pages beside the current one wait until the active view is drawn and the JS thread is idle,
+  // and mount inside a transition so taps (such as the View button) interrupt them instead of waiting.
+  // Reset per view mode so switching views draws only the visible page first.
+  const [neighboursForMode, setNeighboursForMode] = useState<ViewMode | null>(null);
+  const neighboursReady = neighboursForMode === mode;
   useEffect(() => {
     if (!paging || neighboursReady) return;
+    const markReady = () => startTransition(() => setNeighboursForMode(mode));
     if (typeof requestIdleCallback !== 'function') {
-      const id = setTimeout(() => setNeighboursReady(true), 300);
+      const id = setTimeout(markReady, 250);
       return () => clearTimeout(id);
     }
-    const id = requestIdleCallback(() => setNeighboursReady(true), { timeout: 1000 });
+    const id = requestIdleCallback(markReady, { timeout: 600 });
     return () => cancelIdleCallback(id);
-  }, [paging, neighboursReady]);
+  }, [paging, neighboursReady, mode]);
   const [pageOrigin] = useState(() => cursor);
   const [pan] = useState(() => new Animated.Value(0));
   // Activate the already mounted destination first; build the new offscreen neighbour afterward.
@@ -315,7 +318,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       return;
     }
     transition.setValue(0);
-    Animated.timing(transition, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(transition, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false }).start();
   }, [cursorMs, mode, transition]);
   // Stable animated nodes (see Segmented): only rebuilt when the slide direction changes.
   const bodyMotion = useMemo(
@@ -983,6 +986,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           <PressableScale
             style={styles.viewButton}
             scaleTo={0.94}
+            hitSlop={8}
             onPress={() => setViewMenuOpen(true)}
             accessibilityLabel={`${viewOption.label} view${hiddenCount ? `, ${hiddenCount} hidden` : ''}. Change view and calendars`}
           >
