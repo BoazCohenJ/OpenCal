@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { startTransition } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useCalendarContext } from '../context/CalendarContext';
 import { DEFAULT_FOLD, type Calendar } from '../models/Calendar';
@@ -62,7 +62,7 @@ export function ViewMenu({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="View">
+    <Sheet visible={visible} onClose={onClose} title="View" inline>
       <View style={styles.views}>
         {VIEW_OPTIONS.map((o) => {
           const active = o.value === mode;
@@ -70,8 +70,8 @@ export function ViewMenu({
             <Pressable
               key={o.value}
               onPress={() => {
-                onChangeMode(o.value);
                 onClose();
+                startTransition(() => onChangeMode(o.value));
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}

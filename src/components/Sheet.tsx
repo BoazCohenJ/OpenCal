@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStyles, fonts, radius, spacing } from '../theme';
 import { useDesktop } from '../utils/desktop';
@@ -19,6 +19,7 @@ export function Sheet({
   children,
   actionLabel = 'Done',
   onAction,
+  inline = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -26,24 +27,71 @@ export function Sheet({
   children: React.ReactNode;
   actionLabel?: string;
   onAction?: () => void;
+  /**
+   * Render as an in-window overlay instead of a native Modal Dialog. Use on full-screen views
+   * (no native stack header) so closing animations never block taps underneath and rapid
+   * close/reopen never races Android Dialog teardown.
+   */
+  inline?: boolean;
+}) {
+  // Stay mounted while the close animation runs.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+
+  if (!mounted) return null;
+
+  return (
+    <SheetBody
+      visible={visible}
+      onClose={onClose}
+      onUnmounted={() => setMounted(false)}
+      title={title}
+      actionLabel={actionLabel}
+      onAction={onAction}
+      inline={inline}
+    >
+      {children}
+    </SheetBody>
+  );
+}
+
+/** Mounted only while open or animating out, so every open gets fresh native Animated nodes. */
+function SheetBody({
+  visible,
+  onClose,
+  onUnmounted,
+  title,
+  children,
+  actionLabel,
+  onAction,
+  inline,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onUnmounted: () => void;
+  title?: string;
+  children: React.ReactNode;
+  actionLabel: string;
+  onAction?: () => void;
+  inline: boolean;
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const progress = useState(() => new Animated.Value(0))[0];
   const dragY = useState(() => new Animated.Value(0))[0];
-  // Stay mounted while the close animation runs.
-  const [mounted, setMounted] = useState(visible);
-  if (visible && !mounted) setMounted(true);
 
   const onCloseRef = useRef(onClose);
+  const onUnmountedRef = useRef(onUnmounted);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
+    onUnmountedRef.current = onUnmounted;
   });
   // Ignore stray/double-tap presses on the backdrop right as the sheet is opening.
   const openedAt = useRef(0);
   const handleBackdropPress = () => {
-    if (Date.now() - openedAt.current < 300) return;
+    const dt = Date.now() - openedAt.current;
+    if (dt < 250) return;
     onClose();
   };
 
@@ -56,11 +104,11 @@ export function Sheet({
         if (g.dy > DISMISS_DISTANCE || g.vy > 0.65) {
           onCloseRef.current();
         } else {
-          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, damping: 20, stiffness: 260 }).start();
+          Animated.spring(dragY, { toValue: 0, useNativeDriver: true, isInteraction: false, damping: 20, stiffness: 260 }).start();
         }
       },
       onPanResponderTerminate: () => {
-        Animated.spring(dragY, { toValue: 0, useNativeDriver: true, damping: 20, stiffness: 260 }).start();
+        Animated.spring(dragY, { toValue: 0, useNativeDriver: true, isInteraction: false, damping: 20, stiffness: 260 }).start();
       },
     }),
   );
@@ -75,10 +123,8 @@ export function Sheet({
   );
 
   useEffect(() => {
-    if (!mounted) return;
     if (visible) {
       openedAt.current = Date.now();
-      progress.stopAnimation();
       dragY.setValue(0);
       Animated.spring(progress, { toValue: 1, useNativeDriver: true, isInteraction: false, damping: 22, stiffness: 240, mass: 0.9 }).start();
       return;
@@ -86,9 +132,9 @@ export function Sheet({
     Animated.timing(progress, { toValue: 0, duration: 190, easing: Easing.in(Easing.cubic), useNativeDriver: true, isInteraction: false }).start();
     // Unmount on a timer rather than the animation callback, which never fires if frames are paused
     // (app in background). Reopening before it fires cancels it via the effect cleanup.
-    const id = setTimeout(() => setMounted(false), 210);
+    const id = setTimeout(() => onUnmountedRef.current(), 210);
     return () => clearTimeout(id);
-  }, [visible, mounted, progress, dragY]);
+  }, [visible, progress, dragY]);
 
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -101,47 +147,67 @@ export function Sheet({
     return () => document.removeEventListener('keydown', onKey);
   }, [visible]);
 
-  if (!mounted) return null;
+  useEffect(() => {
+    if (!visible || !inline || Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCloseRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, inline]);
+
+  const content = (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      pointerEvents={visible ? 'auto' : 'none'}
+      style={[styles.root, desktop && styles.rootDesktop]}
+    >
+      <Animated.View style={[styles.backdrop, { opacity: progress }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} accessibilityLabel="Close" />
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.sheet,
+          desktop && styles.sheetDesktop,
+          { paddingBottom: (desktop ? 0 : insets.bottom) + spacing.lg },
+          desktop
+            ? { opacity: progress, transform: [{ translateY: desktopTranslateY }] }
+            : { transform: [{ translateY: sheetTranslateY }] },
+        ]}
+      >
+        <View {...(!desktop ? dragResponder.panHandlers : undefined)}>
+          {desktop ? null : <View style={styles.handle} />}
+          <View style={styles.header}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            <Pressable onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+              <Text style={styles.action}>{actionLabel}</Text>
+            </Pressable>
+          </View>
+        </View>
+        {children}
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+
+  if (inline) {
+    return (
+      <View style={styles.inlineHost} pointerEvents={visible ? 'box-none' : 'none'}>
+        {content}
+      </View>
+    );
+  }
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        pointerEvents={visible ? 'auto' : 'none'}
-        style={[styles.root, desktop && styles.rootDesktop]}
-      >
-        <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} accessibilityLabel="Close" />
-        </Animated.View>
-        <Animated.View
-          style={[
-            styles.sheet,
-            desktop && styles.sheetDesktop,
-            { paddingBottom: (desktop ? 0 : insets.bottom) + spacing.lg },
-            desktop
-              ? { opacity: progress, transform: [{ translateY: desktopTranslateY }] }
-              : { transform: [{ translateY: sheetTranslateY }] },
-          ]}
-        >
-          <View {...(!desktop ? dragResponder.panHandlers : undefined)}>
-            {desktop ? null : <View style={styles.handle} />}
-            <View style={styles.header}>
-              <Text style={styles.title} numberOfLines={1}>
-                {title}
-              </Text>
-              <Pressable onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
-                <Text style={styles.action}>{actionLabel}</Text>
-              </Pressable>
-            </View>
-          </View>
-          {children}
-        </Animated.View>
-      </KeyboardAvoidingView>
+      {content}
     </Modal>
   );
 }
 
 const useStyles = createStyles((colors) => ({
+  inlineHost: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, elevation: 24 },
   root: { flex: 1, justifyContent: 'flex-end' },
   rootDesktop: { justifyContent: 'center' },
   sheetDesktop: { borderRadius: radius.xl, maxWidth: 460, paddingTop: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
