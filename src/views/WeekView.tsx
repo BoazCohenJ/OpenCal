@@ -1,4 +1,4 @@
-import { addDays, format, isSameDay } from 'date-fns';
+import { addDays, isSameDay } from 'date-fns';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SpanBar, SPAN_LANE_HEIGHT } from '../components/SpanBar';
@@ -7,7 +7,7 @@ import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts } from '../theme';
 import { readableOn } from '../utils/color';
-import { atMinutes, dayKey, minutesSinceMidnight } from '../utils/dates';
+import { atMinutes, dayKey, formatFullDay, formatWeekdayShort, minutesSinceMidnight } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 import { DraftBlock, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
@@ -18,7 +18,7 @@ import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, NowLine, type TimeGri
 const MAX_SPAN_LANES = 4;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
-export function WeekView({
+export const WeekView = React.memo(function WeekView({
   weekStart,
   occurrences,
   onPressEvent,
@@ -122,11 +122,11 @@ export function WeekView({
                 pressed && styles.dayHeaderPressed,
               ]}
               onPress={() => onPressDay(day)}
-              accessibilityLabel={`Open ${format(day, 'EEEE, MMMM d')}`}
+              accessibilityLabel={`Open ${formatFullDay(day)}`}
             >
-              <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]}>{format(day, 'EEE')}</Text>
+              <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]}>{formatWeekdayShort(day)}</Text>
               <View style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
-                <Text style={[styles.dateText, isToday && styles.dateTextToday]}>{format(day, 'd')}</Text>
+                <Text style={[styles.dateText, isToday && styles.dateTextToday]}>{day.getDate()}</Text>
               </View>
             </Pressable>
           );
@@ -284,7 +284,7 @@ export function WeekView({
       ) : null}
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },

@@ -1,5 +1,5 @@
 import { addYears, endOfDay, startOfDay } from 'date-fns';
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { OptionalDateButton } from '../components/DateTimeField';
 import { Button, Chip, ColorDot, EmptyState, HeaderButton } from '../components/ui';
@@ -18,6 +18,10 @@ import { describeRRule } from '../utils/recurrence';
 interface RowData {
   event: Event;
   next: Occurrence | null;
+  start: Date;
+  end: Date;
+  paused: boolean;
+  searchText: string;
 }
 
 /** "Hidden" events list under Settings: a flat, filterable list of every event (not a grid). */
@@ -27,6 +31,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
   const { colors } = useTheme();
   const { events, calendars, calendarsById, allTags, getEffectiveColor, notificationPrefs } = useCalendarContext();
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [searchFocused, setSearchFocused] = useState(searching);
   const [repeatingOnly, setRepeatingOnly] = useState(false);
   const [calendarId, setCalendarId] = useState<string | null>(null);
@@ -35,30 +40,52 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
   const [to, setTo] = useState<Date | null>(null);
   const [showMoreFilters, setShowMoreFilters] = useState(!searching);
 
-  const rows = useMemo<RowData[]>(() => {
+  // Compute nextOccurrence, parsed dates, pause state and search text once per dataset change,
+  // instead of on every search keystroke.
+  const indexed = useMemo<RowData[]>(() => {
     const now = new Date();
-    const q = search.trim().toLowerCase();
-    const rangeStart = from ? startOfDay(from) : to ? addYears(endOfDay(to), -5) : null;
-    const rangeEnd = to ? endOfDay(to) : from ? addYears(startOfDay(from), 5) : null;
-
     return events
-      .filter((e) => {
-        if (repeatingOnly && !e.recurrenceRule) return false;
-        if (calendarId && e.calendarId !== calendarId) return false;
-        if (tag && !e.tags.includes(tag)) return false;
-        if (q && ![e.title, e.location, e.description, e.emoji, ...e.tags].some((s) => s?.toLowerCase().includes(q))) return false;
-        // Date range matches if any (non-paused) occurrence falls inside it.
-        if (rangeStart && rangeEnd && expandEvent(e, calendarsById[e.calendarId], rangeStart, rangeEnd).length === 0) return false;
-        return true;
+      .map((event) => {
+        const cal = calendarsById[event.calendarId];
+        const start = parseTimestamp(event.startDate);
+        const end = parseTimestamp(event.endDate);
+        return {
+          event,
+          next: nextOccurrence(event, cal, now),
+          start,
+          end,
+          paused: isPausedOn(event, cal, now),
+          searchText: [event.title, event.location, event.description, event.emoji, ...event.tags]
+            .filter(Boolean)
+            .join('\0')
+            .toLowerCase(),
+        };
       })
-      .map((event) => ({ event, next: nextOccurrence(event, calendarsById[event.calendarId], now) }))
       .sort((a, b) => {
         if (a.next && b.next) return a.next.start.getTime() - b.next.start.getTime();
         if (a.next) return -1;
         if (b.next) return 1;
-        return parseTimestamp(b.event.startDate).getTime() - parseTimestamp(a.event.startDate).getTime();
+        return b.start.getTime() - a.start.getTime();
       });
-  }, [events, calendarsById, search, repeatingOnly, calendarId, tag, from, to]);
+  }, [events, calendarsById]);
+
+  const rows = useMemo<RowData[]>(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    const rangeStart = from ? startOfDay(from) : to ? addYears(endOfDay(to), -5) : null;
+    const rangeEnd = to ? endOfDay(to) : from ? addYears(startOfDay(from), 5) : null;
+    if (!repeatingOnly && !calendarId && !tag && !q && !rangeStart) return indexed;
+
+    return indexed.filter((r) => {
+      const e = r.event;
+      if (repeatingOnly && !e.recurrenceRule) return false;
+      if (calendarId && e.calendarId !== calendarId) return false;
+      if (tag && !e.tags.includes(tag)) return false;
+      if (q && !r.searchText.includes(q)) return false;
+      // Date range matches if any (non-paused) occurrence falls inside it.
+      if (rangeStart && rangeEnd && expandEvent(e, calendarsById[e.calendarId], rangeStart, rangeEnd).length === 0) return false;
+      return true;
+    });
+  }, [indexed, calendarsById, deferredSearch, repeatingOnly, calendarId, tag, from, to]);
 
   // Exports exactly the events the filters show.
   const exportShown = () => {
@@ -164,6 +191,9 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
         keyExtractor={(r) => r.event.id}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={15}
+        maxToRenderPerBatch={10}
+        windowSize={7}
         ListEmptyComponent={
           <EmptyState
             icon="search"
@@ -175,11 +205,8 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
           </EmptyState>
         }
         renderItem={({ item }) => {
-          const e = item.event;
+          const { event: e, start, end, paused } = item;
           const cal = calendarsById[e.calendarId];
-          const start = parseTimestamp(e.startDate);
-          const end = parseTimestamp(e.endDate);
-          const paused = isPausedOn(e, cal, new Date());
           const effectiveColor = getEffectiveColor(e);
           return (
             <Pressable

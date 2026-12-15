@@ -17,7 +17,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 const hourLabel = (h: number) => (h === 0 ? '' : h === 12 ? '12 PM' : h < 12 ? `${h} AM` : `${h - 12} PM`);
 
-export function HourGutter() {
+export const HourGutter = React.memo(function HourGutter() {
   const styles = useStyles();
   return (
     <View style={{ width: GUTTER_WIDTH, height: GRID_HEIGHT }}>
@@ -28,9 +28,9 @@ export function HourGutter() {
       ))}
     </View>
   );
-}
+});
 
-export function HourLines() {
+export const HourLines = React.memo(function HourLines() {
   const styles = useStyles();
   return (
     <View style={[StyleSheet.absoluteFill, styles.noPointer]}>
@@ -42,9 +42,9 @@ export function HourLines() {
       ))}
     </View>
   );
-}
+});
 
-export function NowLine() {
+export const NowLine = React.memo(function NowLine() {
   const styles = useStyles();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -57,7 +57,7 @@ export function NowLine() {
       <View style={styles.nowLine} />
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   noPointer: { pointerEvents: 'none' },

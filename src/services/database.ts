@@ -24,7 +24,7 @@ const orNull = (v?: string | null): string | null => (v ? v : null);
 const orUndef = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
 export function initDatabase(): void {
-  db.execSync('PRAGMA foreign_keys = ON;');
+  db.execSync('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   const version = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   if (version >= SCHEMA_VERSION) return;
 

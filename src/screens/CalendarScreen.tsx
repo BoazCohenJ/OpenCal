@@ -114,7 +114,7 @@ const pagePosition = (mode: ViewMode, date: Date, origin: Date): number =>
       ? differenceInCalendarWeeks(date, origin, { weekStartsOn: WEEK_STARTS_ON })
       : differenceInCalendarDays(date, origin);
 
-function CalendarPage({ pan, position, width, active, children }: {
+const CalendarPage = React.memo(function CalendarPage({ pan, position, width, active, children }: {
   pan: Animated.Value;
   position: number;
   width: number;
@@ -128,7 +128,7 @@ function CalendarPage({ pan, position, width, active, children }: {
       {children}
     </Animated.View>
   );
-}
+});
 
 /** The view and date a widget link asks for (see Calendar's route params); unset parts stay as they are. */
 function fromLink(params: { mode?: string; date?: string } | undefined): { mode?: ViewMode; date?: Date } {
@@ -277,8 +277,30 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   }, [currentKey, position, pageWidth, pan]);
   // Vertical scroll of the Day/Week page on screen; neighbours are lined up with it before a slide.
   const scrollY = useRef<number | null>(null);
+  const recordScrollY = useCallback((y: number) => {
+    scrollY.current = y;
+  }, []);
   // Handles of the mounted Day/Week pages by page key (a stable map, mutated from callback refs).
   const [pageHandles] = useState(() => new Map<string, TimeGridHandle>());
+  // Stable callback ref per page key so memoized DayView/WeekView skip re-rendering on swipe peeks.
+  const [pageRefCallbacks] = useState(() => new Map<string, (handle: TimeGridHandle | null) => void>());
+  const refForPage = useCallback(
+    (key: string) => {
+      let cb = pageRefCallbacks.get(key);
+      if (!cb) {
+        cb = (handle: TimeGridHandle | null) => {
+          if (handle) pageHandles.set(key, handle);
+          else {
+            pageHandles.delete(key);
+            pageRefCallbacks.delete(key);
+          }
+        };
+        pageRefCallbacks.set(key, cb);
+      }
+      return cb;
+    },
+    [pageHandles, pageRefCallbacks],
+  );
 
   // Page transition for jumps (Today, month picker, view switches): a short slide or rise and fade.
   // Steps to a neighbouring page slide the strip instead and skip this.
@@ -584,18 +606,23 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
 
   const draftPage = `${mode}:${dayKey(cursor)}`;
   const activeDraft = draft?.page === draftPage ? draft : null;
+  const slotContext = useRef({ activeDraft, draftPage, defaultEventMinutes, defaultCalendarId });
+  useLayoutEffect(() => {
+    slotContext.current = { activeDraft, draftPage, defaultEventMinutes, defaultCalendarId };
+  });
   /** Tapping an empty time drops the pill there, or moves the one already showing (keeping its length). */
-  const pressSlot = (start: Date, anchor: { x: number; y: number }) => {
-    const keep = activeDraft;
-    const minutes = keep ? differenceInMinutes(keep.end, keep.start) : defaultEventMinutes;
+  const pressSlot = useCallback((start: Date, anchor: { x: number; y: number }) => {
+    const { activeDraft: keep, draftPage: page, defaultEventMinutes: defaultMins, defaultCalendarId: calId } = slotContext.current;
+    const minutes = keep ? differenceInMinutes(keep.end, keep.start) : defaultMins;
     const end = earliest([addMinutes(start, minutes), addDays(startOfDay(start), 1)]);
-    setDraft({ title: '', location: '', calendarId: defaultCalendarId, ...keep, page: draftPage, start, end, anchor });
-  };
+    setDraft({ title: '', location: '', calendarId: calId, ...keep, page, start, end, anchor });
+  }, []);
   const closeDraft = () => setDraft(null);
   /** Done (phones) or More options (desktop): the full editor, starting from the pill. */
-  const openDraftEditor = () => {
-    if (!activeDraft) return;
-    const { start, end, title, location, calendarId } = activeDraft;
+  const openDraftEditor = useCallback(() => {
+    const current = slotContext.current.activeDraft;
+    if (!current) return;
+    const { start, end, title, location, calendarId } = current;
     setDraft(null);
     navigation.navigate('EventEdit', {
       draft: {
@@ -606,7 +633,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         calendarId: calendarId || undefined,
       },
     });
-  };
+  }, [navigation]);
   /** Save in the desktop panel: adds the event with its calendar's defaults; the toast offers Undo. */
   const saveDraft = () => {
     if (!activeDraft || !activeDraft.title.trim()) return;
@@ -622,15 +649,19 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     showToast({ icon: 'check', message: `Added ${event.title} · ${format(start, 'EEE h:mm a')}`, actionLabel: 'Undo', onAction: () => deleteEvent(event.id) });
   };
   const draftColor = (activeDraft && calendarsById[activeDraft.calendarId]?.color) || colors.primary;
-  const draftProps: DraftProps | null = activeDraft
-    ? {
-        range: { start: activeDraft.start, end: activeDraft.end },
-        color: draftColor,
-        label: activeDraft.title.trim() || '(No title)',
-        onChange: (r) => setDraft((d) => (d ? { ...d, ...r } : d)),
-        onPress: desktop ? undefined : openDraftEditor,
-      }
-    : null;
+  const draftProps = useMemo<DraftProps | null>(
+    () =>
+      activeDraft
+        ? {
+            range: { start: activeDraft.start, end: activeDraft.end },
+            color: draftColor,
+            label: activeDraft.title.trim() || '(No title)',
+            onChange: (r) => setDraft((d) => (d ? { ...d, ...r } : d)),
+            onPress: desktop ? undefined : openDraftEditor,
+          }
+        : null,
+    [activeDraft, draftColor, desktop, openDraftEditor],
+  );
 
   /**
    * Saves moves staged in selection mode (on Done, or when leaving the page). A one-off event just
@@ -799,15 +830,8 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
 
   const renderPage = (page: (typeof pages)[number]) => {
     const active = page.offset === 0;
-    const setRef = (handle: TimeGridHandle | null) => {
-      if (handle) pageHandles.set(page.key, handle);
-      else pageHandles.delete(page.key);
-    };
-    const onScrollY = active
-      ? (y: number) => {
-          scrollY.current = y;
-        }
-      : undefined;
+    const setRef = refForPage(page.key);
+    const onScrollY = active ? recordScrollY : undefined;
     if (mode === 'month') {
       return <MonthView month={page.cursor} occurrences={page.occurrences} onPressDay={openDay} />;
     }

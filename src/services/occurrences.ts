@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, endOfDay, startOfDay } from 'date-fns';
+import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import type { RRule } from 'rrule';
 import type { Calendar } from '../models/Calendar';
 import type { ColorRule } from '../models/ColorRule';
@@ -26,11 +26,30 @@ export const isDateInPauseWindows = (date: Date, windows: PauseWindow[]): boolea
 
 export const NO_COLOR_RULES: ColorRule[] = [];
 
+const lowerRulesCache = new WeakMap<ColorRule[], { keyword: string; rule: ColorRule }[]>();
+
+function preparedRules(rules: ColorRule[]): { keyword: string; rule: ColorRule }[] {
+  let list = lowerRulesCache.get(rules);
+  if (!list) {
+    list = [];
+    for (const rule of rules) {
+      if (rule.keyword) list.push({ keyword: rule.keyword.toLowerCase(), rule });
+    }
+    lowerRulesCache.set(rules, list);
+  }
+  return list;
+}
+
 /** The first rule whose keyword is in the title, if any. */
 export function matchColorRule(title: string, rules: ColorRule[]): ColorRule | undefined {
   if (!rules.length) return undefined;
+  const list = preparedRules(rules);
+  if (!list.length) return undefined;
   const t = title.toLowerCase();
-  return rules.find((r) => r.keyword && t.includes(r.keyword.toLowerCase()));
+  for (let i = 0; i < list.length; i++) {
+    if (t.includes(list[i]!.keyword)) return list[i]!.rule;
+  }
+  return undefined;
 }
 
 /** An event's own color, else the first matching keyword rule, else its calendar's color. */
@@ -54,6 +73,7 @@ interface Prepared {
   start: number;
   end: number;
   duration: number;
+  allDaySpanDays: number;
   color: string;
   clock: EventClock;
   rule: RRule | null;
@@ -86,6 +106,7 @@ function prepare(event: Event, calendar: Calendar | undefined, zone: string | nu
     start,
     end,
     duration: Math.max(0, end - start),
+    allDaySpanDays: event.isAllDay ? differenceInCalendarDays(new Date(end), new Date(start)) : 0,
     color: getEffectiveColor(event, calendar, rules),
     clock,
     rule: event.recurrenceRule ? createRuleAt(event.recurrenceRule, clock.toWall(new Date(start))) : null,
@@ -97,7 +118,7 @@ function prepare(event: Event, calendar: Calendar | undefined, zone: string | nu
   return p;
 }
 
-/** Repeats starting in `year` on the event's clock, minus paused and skipped days. */
+/** Repeats starting in `year` on the event's clock, minus paused and skipped days (ascending). */
 function repeatsInYear(p: Prepared, rule: RRule, year: number): number[] {
   let list = p.years.get(year);
   if (!list) {
@@ -116,6 +137,23 @@ function repeatsInYear(p: Prepared, rule: RRule, year: number): number[] {
 const overlapsMs = (start: number, end: number, rangeStart: number, rangeEnd: number): boolean =>
   end <= start ? start >= rangeStart && start < rangeEnd : start < rangeEnd && end > rangeStart;
 
+function allDayEnd(s: number, spanDays: number): Date {
+  const d = new Date(s);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + spanDays, 23, 59, 59, 999);
+}
+
+/** First index in ascending `list` with `list[i] >= target`. */
+function lowerBound(list: number[], target: number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid]! < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * Expands an event into concrete occurrences overlapping [rangeStart, rangeEnd).
  * Repeats are worked out on the event's own clock (its time zone for fixed events, see eventClock).
@@ -130,42 +168,107 @@ export function expandEvent(
   rangeEnd: Date,
   rules: ColorRule[] = NO_COLOR_RULES,
 ): Occurrence[] {
-  return expandPrepared(event, calendar, rangeStart.getTime(), rangeEnd.getTime(), deviceTimeZone(), rules);
+  const out: Occurrence[] = [];
+  expandPreparedInto(event, calendar, rangeStart.getTime(), rangeEnd.getTime(), deviceTimeZone(), rules, out);
+  return out;
 }
 
-function expandPrepared(
+function expandPreparedInto(
   event: Event,
   calendar: Calendar | undefined,
   rs: number,
   re: number,
   zone: string | null,
   rules: ColorRule[],
-): Occurrence[] {
+  out: Occurrence[],
+): void {
   const p = prepare(event, calendar, zone, rules);
-  if (!p) return [];
-  const make = (s: number): Occurrence => ({
-    key: `${event.id}@${s}`,
-    event,
-    start: new Date(s),
-    end: event.isAllDay
-      ? endOfDay(addDays(new Date(s), differenceInCalendarDays(new Date(p.end), new Date(p.start))))
-      : new Date(s + p.duration),
-    color: p.color,
-  });
-  if (!p.rule) return overlapsMs(p.start, p.end, rs, re) ? [make(p.start)] : [];
+  if (!p) return;
+  if (!p.rule) {
+    if (overlapsMs(p.start, p.end, rs, re)) {
+      out.push({
+        key: `${event.id}@${p.start}`,
+        event,
+        start: new Date(p.start),
+        end: event.isAllDay ? allDayEnd(p.start, p.allDaySpanDays) : new Date(p.start + p.duration),
+        color: p.color,
+      });
+    }
+    return;
+  }
   // Nothing repeats before the first occurrence.
-  if (re <= p.start) return [];
+  if (re <= p.start) return;
 
-  const out: Occurrence[] = [];
-  const first = p.clock.toWall(new Date(Math.max(rs - p.duration, p.start))).getUTCFullYear();
+  const isAllDay = event.isAllDay;
+  // Allow a 2-hour DST margin on all-day span width when pruning by start time.
+  const maxSpan = isAllDay ? (p.allDaySpanDays + 1) * 86400000 + 7200000 : p.duration;
+  const minStart = rs - maxSpan;
+  const first = p.clock.toWall(new Date(Math.max(minStart, p.start))).getUTCFullYear();
   const last = p.clock.toWall(new Date(re)).getUTCFullYear();
+
   for (let year = first; year <= last; year++) {
-    for (const s of repeatsInYear(p, p.rule, year)) {
-      const occurrence = make(s);
-      if (overlapsMs(s, occurrence.end.getTime(), rs, re)) out.push(occurrence);
+    const list = repeatsInYear(p, p.rule, year);
+    for (let i = lowerBound(list, minStart); i < list.length; i++) {
+      const s = list[i]!;
+      if (s >= re) break;
+      if (isAllDay) {
+        const end = allDayEnd(s, p.allDaySpanDays);
+        if (overlapsMs(s, end.getTime(), rs, re)) {
+          out.push({ key: `${event.id}@${s}`, event, start: new Date(s), end, color: p.color });
+        }
+      } else {
+        const endMs = s + p.duration;
+        if (overlapsMs(s, endMs, rs, re)) {
+          out.push({ key: `${event.id}@${s}`, event, start: new Date(s), end: new Date(endMs), color: p.color });
+        }
+      }
     }
   }
-  return out;
+}
+
+interface OneOffEntry {
+  event: Event;
+  start: number;
+  end: number;
+}
+
+interface EventIndex {
+  zone: string | null;
+  recurring: Event[];
+  oneOffs: OneOffEntry[];
+  /** Monotonic prefix max of `Math.max(end, start + 1)` over `oneOffs` for O(log N) range pruning. */
+  prefixMaxEnd: number[];
+}
+
+const eventIndexCache = new WeakMap<Event[], EventIndex>();
+
+function getEventIndex(events: Event[], zone: string | null): EventIndex {
+  const cached = eventIndexCache.get(events);
+  if (cached && cached.zone === zone) return cached;
+  const recurring: Event[] = [];
+  const oneOffs: OneOffEntry[] = [];
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i]!;
+    if (e.recurrenceRule) {
+      recurring.push(e);
+    } else {
+      const start = parseTimestamp(e.startDate).getTime();
+      const end = parseTimestamp(e.endDate).getTime();
+      if (!Number.isNaN(start) && !Number.isNaN(end)) oneOffs.push({ event: e, start, end });
+    }
+  }
+  oneOffs.sort((a, b) => a.start - b.start);
+  const prefixMaxEnd = new Array<number>(oneOffs.length);
+  let maxEnd = -Infinity;
+  for (let i = 0; i < oneOffs.length; i++) {
+    const item = oneOffs[i]!;
+    const effectiveEnd = item.end > item.start ? item.end : item.start + 1;
+    if (effectiveEnd > maxEnd) maxEnd = effectiveEnd;
+    prefixMaxEnd[i] = maxEnd;
+  }
+  const index: EventIndex = { zone, recurring, oneOffs, prefixMaxEnd };
+  eventIndexCache.set(events, index);
+  return index;
 }
 
 export function expandEvents(
@@ -179,8 +282,27 @@ export function expandEvents(
   const rs = rangeStart.getTime();
   const re = rangeEnd.getTime();
   const zone = deviceTimeZone();
-  for (const e of events) {
-    for (const o of expandPrepared(e, calendarsById[e.calendarId], rs, re, zone, rules)) out.push(o);
+  const { recurring, oneOffs, prefixMaxEnd } = getEventIndex(events, zone);
+
+  // One-offs: binary search the first event whose prefixMaxEnd > rs, stop as soon as start >= re.
+  let lo = 0;
+  let hi = oneOffs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (prefixMaxEnd[mid]! <= rs) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < oneOffs.length; i++) {
+    const item = oneOffs[i]!;
+    if (item.start >= re) break;
+    if (overlapsMs(item.start, item.end, rs, re)) {
+      expandPreparedInto(item.event, calendarsById[item.event.calendarId], rs, re, zone, rules, out);
+    }
+  }
+
+  for (let i = 0; i < recurring.length; i++) {
+    const e = recurring[i]!;
+    expandPreparedInto(e, calendarsById[e.calendarId], rs, re, zone, rules, out);
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime());
 }

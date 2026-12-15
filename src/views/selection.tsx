@@ -184,10 +184,12 @@ export function useEventSelection({
   // Draw checked occurrences where their staged moves put them (same key, so they stay checked).
   const displayed = useMemo(
     () =>
-      occurrences.map((o) => {
-        const m = picked[o.key];
-        return m && !isZero(m.delta) ? { ...o, start: shiftDate(o.start, m.delta), end: shiftDate(o.end, m.delta) } : o;
-      }),
+      Object.keys(picked).length === 0
+        ? occurrences
+        : occurrences.map((o) => {
+            const m = picked[o.key];
+            return m && !isZero(m.delta) ? { ...o, start: shiftDate(o.start, m.delta), end: shiftDate(o.end, m.delta) } : o;
+          }),
     [occurrences, picked],
   );
 
@@ -232,32 +234,21 @@ export function SelectionCheckbox({ color, checked, size = 18 }: { color: string
   );
 }
 
-/**
- * An event on the time grid that can be opened, long-pressed into selection, toggled and, once
- * checked, dragged. `style` positions and colors the block; checked blocks follow `offset`.
- */
-export function SelectableBlock({
+/** Only mounted while an occurrence is checked, so normal blocks skip allocating a PanResponder. */
+function DraggableSelectedBlock({
   style,
   selectedStyle,
-  selected,
-  selectionMode,
   drag,
   offset,
-  onOpen,
   onToggle,
-  onLongPress,
   accessibilityLabel,
   children,
 }: {
   style: StyleProp<ViewStyle>;
   selectedStyle: StyleProp<ViewStyle>;
-  selected: boolean;
-  selectionMode: boolean;
   drag: DragHandlers;
   offset: Animated.ValueXY;
-  onOpen: () => void;
   onToggle: () => void;
-  onLongPress: () => void;
   accessibilityLabel?: string;
   children: React.ReactNode;
 }) {
@@ -287,16 +278,59 @@ export function SelectableBlock({
     }),
   );
 
+  return (
+    <Animated.View
+      {...responder.panHandlers}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: true }}
+      style={[style, selectedStyle, shadow, { zIndex: 10, transform: offset.getTranslateTransform() }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * An event on the time grid that can be opened, long-pressed into selection, toggled and, once
+ * checked, dragged. `style` positions and colors the block; checked blocks follow `offset`.
+ */
+export function SelectableBlock({
+  style,
+  selectedStyle,
+  selected,
+  selectionMode,
+  drag,
+  offset,
+  onOpen,
+  onToggle,
+  onLongPress,
+  accessibilityLabel,
+  children,
+}: {
+  style: StyleProp<ViewStyle>;
+  selectedStyle: StyleProp<ViewStyle>;
+  selected: boolean;
+  selectionMode: boolean;
+  drag: DragHandlers;
+  offset: Animated.ValueXY;
+  onOpen: () => void;
+  onToggle: () => void;
+  onLongPress: () => void;
+  accessibilityLabel?: string;
+  children: React.ReactNode;
+}) {
   if (selectionMode && selected) {
     return (
-      <Animated.View
-        {...responder.panHandlers}
+      <DraggableSelectedBlock
+        style={style}
+        selectedStyle={selectedStyle}
+        drag={drag}
+        offset={offset}
+        onToggle={onToggle}
         accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ selected: true }}
-        style={[style, selectedStyle, shadow, { zIndex: 10, transform: offset.getTranslateTransform() }]}
       >
         {children}
-      </Animated.View>
+      </DraggableSelectedBlock>
     );
   }
   return (

@@ -260,6 +260,10 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   }, [calendars]);
 
   const hiddenSet = useMemo(() => new Set(hiddenCalendarIds), [hiddenCalendarIds]);
+  const visibleEvents = useMemo(
+    () => (hiddenSet.size ? events.filter((e) => !hiddenSet.has(e.calendarId)) : events),
+    [events, hiddenSet],
+  );
   const visibleCalendarIds = useMemo(
     () => [...calendars.map((c) => c.id), BIRTHDAYS_CALENDAR_ID].filter((id) => !hiddenSet.has(id)),
     [calendars, hiddenSet],
@@ -278,7 +282,15 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const refreshReminders = useCallback(async (options?: { askPermission?: boolean; askAlways?: boolean }) => {
     const { events: ev, calendarsById: cals, notificationPrefs: prefs } = latest.current;
     const result = await rescheduleReminders(ev, cals, prefs, options);
-    setReminderStatus(result);
+    setReminderStatus((prev) =>
+      prev &&
+      prev.scheduled === result.scheduled &&
+      prev.truncated === result.truncated &&
+      prev.status === result.status &&
+      prev.next?.getTime() === result.next?.getTime()
+        ? prev
+        : result,
+    );
     return result;
   }, []);
 
@@ -631,7 +643,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const getOccurrences = useCallback(
     (start: Date, end: Date, options?: { includeHidden?: boolean }) => {
       const includeHidden = options?.includeHidden ?? false;
-      const source = includeHidden ? events : events.filter((e) => !hiddenSet.has(e.calendarId));
+      const source = includeHidden ? events : visibleEvents;
       const occurrences = expandEvents(source, calendarsById, start, end, colorRules);
       if (!birthdays.length || (!includeHidden && hiddenSet.has(BIRTHDAYS_CALENDAR_ID))) return occurrences;
       // All-day items first on a day, the same order expandEvents gives (start asc, longer first).
@@ -639,7 +651,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
         (a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime(),
       );
     },
-    [events, calendarsById, hiddenSet, birthdays, colorRules],
+    [events, visibleEvents, calendarsById, hiddenSet, birthdays, colorRules],
   );
 
   const value = useMemo<CalendarContextValue>(

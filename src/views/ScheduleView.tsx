@@ -6,7 +6,7 @@ import { foldOf, inFoldOf, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
-import { dayKey, formatTime } from '../utils/dates';
+import { dayKey, formatFullDay, formatMonthYear, formatTime, formatWeekdayFull } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 
 const PAGE_DAYS = 60;
@@ -121,7 +121,7 @@ export function ScheduleView({
         const isToday = isSameDay(section.day, now);
         return (
           <View>
-            {section.newMonth ? <Text style={styles.month}>{format(section.day, 'MMMM yyyy')}</Text> : null}
+            {section.newMonth ? <Text style={styles.month}>{formatMonthYear(section.day)}</Text> : null}
             <Pressable
               onPress={() => onPressDay(section.day)}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
@@ -129,13 +129,13 @@ export function ScheduleView({
                 hovered && styles.dayHeaderHover,
                 pressed && styles.pressed,
               ]}
-              accessibilityLabel={`Open ${format(section.day, 'EEEE, MMMM d')}`}
+              accessibilityLabel={`Open ${formatFullDay(section.day)}`}
             >
               <View style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
-                <Text style={[styles.dateNum, isToday && styles.dateNumToday]}>{format(section.day, 'd')}</Text>
+                <Text style={[styles.dateNum, isToday && styles.dateNumToday]}>{section.day.getDate()}</Text>
               </View>
               <Text style={[styles.weekday, isToday && styles.weekdayToday]}>
-                {isToday ? 'Today' : format(section.day, 'EEEE')}
+                {isToday ? 'Today' : formatWeekdayFull(section.day)}
               </Text>
               {section.data.length === 0 ? <Text style={styles.nothing}>Nothing planned</Text> : null}
             </Pressable>

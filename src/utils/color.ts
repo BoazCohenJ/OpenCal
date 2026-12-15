@@ -24,6 +24,19 @@ export function mix(hex: string, other: string, amount: number): string {
 }
 
 let eventScheme: 'light' | 'dark' = 'light';
+const CACHE_LIMIT = 512;
+const readableCache = new Map<string, string>();
+const softBgCache = { light: new Map<string, string>(), dark: new Map<string, string>() };
+const deepTextCache = { light: new Map<string, string>(), dark: new Map<string, string>() };
+
+function cachedColor(cache: Map<string, string>, hex: string, compute: (h: string) => string): string {
+  let out = cache.get(hex);
+  if (out !== undefined) return out;
+  if (cache.size >= CACHE_LIMIT) cache.clear();
+  out = compute(hex);
+  cache.set(hex, out);
+  return out;
+}
 
 /** Set by ThemeProvider so event tints match the active paper color. */
 export function setEventColorScheme(scheme: 'light' | 'dark'): void {
@@ -32,14 +45,16 @@ export function setEventColorScheme(scheme: 'light' | 'dark'): void {
 
 /** Soft tint of an event color for block/pill backgrounds. */
 export const softBg = (hex: string): string =>
-  eventScheme === 'dark' ? mix(hex, '#1F1B16', 0.7) : mix(hex, '#FFFCF7', 0.8);
+  cachedColor(softBgCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#1F1B16', 0.7) : mix(h, '#FFFCF7', 0.8)));
 /** Readable text color on `softBg(hex)`. */
 export const deepText = (hex: string): string =>
-  eventScheme === 'dark' ? mix(hex, '#FFF6EA', 0.55) : mix(hex, '#1A1208', 0.5);
+  cachedColor(deepTextCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#FFF6EA', 0.55) : mix(h, '#1A1208', 0.5)));
 
 export function readableOn(hex: string): string {
-  const [r, g, b] = toRgb(hex);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#221D17' : '#FFFCF7';
+  return cachedColor(readableCache, hex, (h) => {
+    const [r, g, b] = toRgb(h);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#221D17' : '#FFFCF7';
+  });
 }
 
 export interface Hsv {

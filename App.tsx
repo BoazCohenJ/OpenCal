@@ -163,6 +163,13 @@ const narrowed = {
 /** Width of the centred column non-calendar screens use on web (see `narrow`). */
 const WEB_COLUMN = 720;
 
+const useWebHeaderInset: () => number =
+  Platform.OS === 'web'
+    ? function useWebHeaderInsetWeb() {
+        return Math.max(0, (useWindowDimensions().width - WEB_COLUMN) / 2);
+      }
+    : () => 0;
+
 /** Desktop browsers show editors and settings as dialogs over the calendar (see WebDialog). */
 const dialogOptions = {
   presentation: 'transparentModal',
@@ -174,10 +181,9 @@ const dialogOptions = {
 
 function RootNavigator() {
   const styles = useStyles();
-  const { width } = useWindowDimensions();
   const desktop = useDesktop();
   // Line the header buttons up with the column below them instead of the window edges.
-  const headerInset = Platform.OS === 'web' ? Math.max(0, (width - WEB_COLUMN) / 2) : 0;
+  const headerInset = useWebHeaderInset();
   const { colors } = useTheme();
   const { ready, error, onboardingDone } = useCalendarContext();
   // Decided once: finishing the tour later must not change the navigator's first screen.
@@ -273,7 +279,7 @@ function ThemedApp() {
   );
 }
 
-function AppShell() {
+const AppShell = React.memo(function AppShell() {
   const { colors, scheme } = useTheme();
   const navigationTheme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -313,7 +319,7 @@ function AppShell() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bg, gap: 8 },

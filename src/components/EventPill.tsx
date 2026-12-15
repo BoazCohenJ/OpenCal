@@ -8,7 +8,7 @@ import { useDesktop } from '../utils/desktop';
 import { COMPACT_MAX_SCALE, DESKTOP_BAR_HEIGHT } from './SpanBar';
 import { EventGlyph, eventIconKey } from './Icon';
 
-export function EventPill({
+export const EventPill = React.memo(function EventPill({
   occ,
   onPress,
   variant = 'solid',
@@ -68,7 +68,7 @@ export function EventPill({
       {content}
     </Pressable>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 7, borderLeftWidth: 3, paddingHorizontal: 7, paddingVertical: 5 },

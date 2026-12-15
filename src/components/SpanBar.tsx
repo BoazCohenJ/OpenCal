@@ -19,7 +19,7 @@ export const DESKTOP_BAR_HEIGHT = 19;
 export const DESKTOP_LANE_HEIGHT = DESKTOP_BAR_HEIGHT + 1;
 
 /** One long bar for an all-day or multi-day event; a square end means it carries on past that side. */
-export function SpanBar({
+export const SpanBar = React.memo(function SpanBar({
   occ,
   fromPrev,
   toNext,
@@ -62,7 +62,7 @@ export function SpanBar({
       {content}
     </Pressable>
   );
-}
+});
 
 const useStyles = createStyles(() => ({
   bar: { height: SPAN_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 4, overflow: 'hidden' },

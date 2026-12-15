@@ -47,7 +47,7 @@ function EventContent({ pos, selectionMode, selected }: { pos: PositionedOccurre
   );
 }
 
-export function DayView({
+export const DayView = React.memo(function DayView({
   date,
   occurrences,
   onPressEvent,
@@ -235,7 +235,7 @@ export function DayView({
       ) : null}
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },

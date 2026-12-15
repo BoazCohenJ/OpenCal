@@ -1,4 +1,4 @@
-import { addDays, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EventPill } from '../components/EventPill';
@@ -7,7 +7,7 @@ import { getSetting, setSetting } from '../services/database';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { MONTH_ROW_HEIGHT_KEY } from '../services/settingKeys';
 import { createStyles, fonts } from '../theme';
-import { dayKey, WEEK_STARTS_ON } from '../utils/dates';
+import { dayKey, formatFullDay, formatWeekdayShort, WEEK_STARTS_ON } from '../utils/dates';
 import { useDesktop } from '../utils/desktop';
 import { isAllDayLike, layoutSpans } from './layout';
 
@@ -51,19 +51,35 @@ export const MonthView = React.memo(function MonthView({
   };
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(month), { weekStartsOn: WEEK_STARTS_ON });
-    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+    return Array.from({ length: 42 }, (_, i) => {
+      const date = addDays(start, i);
+      return {
+        date,
+        key: dayKey(date),
+        dayNum: String(date.getDate()),
+        weekend: isWeekend(date),
+        inMonth: isSameMonth(date, month),
+        a11yDate: formatFullDay(date),
+      };
+    });
   }, [month]);
 
-  const byDay = useMemo(() => {
+  const { byDay, spanOccs } = useMemo(() => {
+    const spans: Occurrence[] = [];
+    const timed: Occurrence[] = [];
+    for (let i = 0; i < occurrences.length; i++) {
+      const o = occurrences[i]!;
+      if (isAllDayLike(o)) spans.push(o);
+      else timed.push(o);
+    }
     const map = new Map<string, Occurrence[]>();
-    const lists = occurrencesByDay(occurrences, days[0]!, days.length);
-    days.forEach((d, i) =>
-      map.set(
-        dayKey(d),
-        lists[i]!.filter((o) => !isAllDayLike(o)).sort((a, b) => a.start.getTime() - b.start.getTime()),
-      ),
-    );
-    return map;
+    const lists = occurrencesByDay(timed, days[0]!.date, days.length);
+    for (let i = 0; i < days.length; i++) {
+      const list = lists[i]!;
+      if (list.length > 1) list.sort((a, b) => a.start.getTime() - b.start.getTime());
+      map.set(days[i]!.key, list);
+    }
+    return { byDay: map, spanOccs: spans };
   }, [days, occurrences]);
 
   const today = new Date();
@@ -73,56 +89,58 @@ export const MonthView = React.memo(function MonthView({
     () =>
       [0, 1, 2, 3, 4, 5].map((w) => {
         const week = days.slice(w * 7, w * 7 + 7);
-        const { segments, lanes } = layoutSpans(occurrences, week[0]!);
+        const { segments, lanes } = layoutSpans(spanOccs, week[0]!.date);
         let shownLanes = Math.min(lanes, capacity);
         // Bars filling every row would leave no room for a day's "+N more" line, so give up the last one.
         if (shownLanes === capacity) {
           const crowded = week.some(
             (d, col) =>
-              (byDay.get(dayKey(d))?.length ?? 0) > 0 ||
+              (byDay.get(d.key)?.length ?? 0) > 0 ||
               segments.some((s) => s.lane >= shownLanes && col >= s.col && col < s.col + s.length),
           );
           if (crowded) shownLanes--;
         }
         return { week, shownLanes, segments: segments.filter((s) => s.lane < shownLanes), hidden: segments.filter((s) => s.lane >= shownLanes) };
       }),
-    [days, occurrences, capacity, byDay],
+    [days, spanOccs, capacity, byDay],
   );
 
   return (
     <View style={styles.container}>
       <View style={styles.weekdays}>
-        {days.slice(0, 7).map((d) => (
-          <Text key={d.getDay()} style={[styles.weekday, isWeekend(d) && styles.weekdayWeekend]}>
-            {format(d, desktop ? 'EEE' : 'EEEEE')}
-          </Text>
-        ))}
+        {days.slice(0, 7).map((d) => {
+          const short = formatWeekdayShort(d.date);
+          return (
+            <Text key={d.date.getDay()} style={[styles.weekday, d.weekend && styles.weekdayWeekend]}>
+              {desktop ? short : short[0]}
+            </Text>
+          );
+        })}
       </View>
       {weeks.map(({ week, shownLanes, segments, hidden }, wi) => (
         <View key={wi} style={styles.week} onLayout={wi === 0 ? (e) => measured(e.nativeEvent.layout.height) : undefined}>
           {week.map((d, col) => {
-            const list = byDay.get(dayKey(d)) ?? [];
+            const list = byDay.get(d.key) ?? [];
             const room = capacity - shownLanes;
             const hiddenHere = hidden.filter((h) => col >= h.col && col < h.col + h.length).length;
             // When something doesn't fit, the last row becomes the "+N more" line. Hidden bars can only be counted.
             const overflow = hiddenHere > 0 || list.length > room;
             const shown = overflow ? Math.max(0, room - 1) : list.length;
             const more = overflow ? list.length - shown + hiddenHere : 0;
-            const isToday = isSameDay(d, today);
-            const inMonth = isSameMonth(d, month);
+            const isToday = isSameDay(d.date, today);
             return (
               <Pressable
-                key={dayKey(d)}
-                onPress={() => onPressDay(d)}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, isWeekend(d) && styles.cellWeekend, hovered && styles.cellHover, pressed && styles.cellPressed]}
-                accessibilityLabel={`${format(d, 'EEEE, MMMM d')}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
+                key={d.key}
+                onPress={() => onPressDay(d.date)}
+                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, d.weekend && styles.cellWeekend, hovered && styles.cellHover, pressed && styles.cellPressed]}
+                accessibilityLabel={`${d.a11yDate}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
               >
                 <View style={[styles.dayBadge, desktop && styles.dayBadgeDesktop, isToday && styles.dayBadgeToday]}>
                   <Text
                     maxFontSizeMultiplier={COMPACT_MAX_SCALE}
-                    style={[styles.dayText, desktop && styles.dayTextDesktop, !inMonth && styles.dayTextOutside, isToday && styles.dayTextToday]}
+                    style={[styles.dayText, desktop && styles.dayTextDesktop, !d.inMonth && styles.dayTextOutside, isToday && styles.dayTextToday]}
                   >
-                    {format(d, 'd')}
+                    {d.dayNum}
                   </Text>
                 </View>
                 {/* Events here are only a preview: a tap anywhere in the cell opens the day. */}

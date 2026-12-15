@@ -56,8 +56,23 @@ export function deviceTimeZone(): string | null {
   return zone;
 }
 
-export const formatTime = (d: Date): string => format(d, d.getMinutes() === 0 ? 'h a' : 'h:mm a');
-export const formatDate = (d: Date): string => format(d, 'EEE, MMM d');
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const FULL_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+export function formatTime(d: Date): string {
+  const h24 = d.getHours();
+  const h12 = h24 % 12 || 12;
+  const m = d.getMinutes();
+  const suffix = h24 < 12 ? 'AM' : 'PM';
+  return m === 0 ? `${h12} ${suffix}` : `${h12}:${pad2(m)} ${suffix}`;
+}
+export const formatDate = (d: Date): string => `${SHORT_DAYS[d.getDay()]}, ${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
+export const formatWeekdayShort = (d: Date): string => SHORT_DAYS[d.getDay()]!;
+export const formatWeekdayFull = (d: Date): string => FULL_DAYS[d.getDay()]!;
+export const formatMonthYear = (d: Date): string => `${FULL_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+export const formatFullDay = (d: Date): string => `${FULL_DAYS[d.getDay()]}, ${FULL_MONTHS[d.getMonth()]} ${d.getDate()}`;
 
 export function formatRange(start: Date, end: Date, isAllDay: boolean): string {
   if (isAllDay) {
@@ -94,8 +109,17 @@ export const atMinutes = (day: Date, minutes: number): Date => {
 };
 
 /** True when the range covers more than one calendar day (an end exactly at midnight does not count). */
-export const isMultiDay = (start: Date, end: Date): boolean =>
-  dayKey(start) !== dayKey(new Date(Math.max(start.getTime(), end.getTime() - 1)));
+export function isMultiDay(start: Date, end: Date): boolean {
+  const endMs = end.getTime();
+  const startMs = start.getTime();
+  if (endMs <= startMs) return false;
+  const last = new Date(endMs - 1);
+  return (
+    start.getDate() !== last.getDate() ||
+    start.getMonth() !== last.getMonth() ||
+    start.getFullYear() !== last.getFullYear()
+  );
+}
 
 const ago = (n: number, unit: string) => {
   const abs = Math.abs(n);
