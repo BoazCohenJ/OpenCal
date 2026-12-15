@@ -55,7 +55,7 @@ function dayPages(getOccurrences: (from: Date, to: Date) => Occurrence[], fromMs
  * Agenda list: every day that has something on it, starting at `start`, loading further ahead as
  * you scroll. Today is always shown (even when empty) so you know where "now" is.
  */
-export function ScheduleView({
+export const ScheduleView = React.memo(function ScheduleView({
   start,
   getOccurrences,
   onPressEvent,
@@ -102,12 +102,17 @@ export function ScheduleView({
   // A transition, so a tap (like the View button) is handled between pages instead of after them all.
   const loadMore = useCallback(() => startTransition(() => setDays((d) => Math.min(d + PAGE_DAYS, MAX_DAYS))), []);
   const now = new Date();
+  const keyExtractor = useCallback((o: Occurrence) => o.key, []);
+  const footer = useMemo(
+    () => <Text style={styles.footer}>{`Showing ${days} days from ${format(fromMs, 'MMM d')}`}</Text>,
+    [styles.footer, days, fromMs],
+  );
 
   return (
     <SectionList
       ref={listRef}
       sections={sections}
-      keyExtractor={(o) => o.key}
+      keyExtractor={keyExtractor}
       stickySectionHeadersEnabled={false}
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
@@ -230,10 +235,10 @@ export function ScheduleView({
           </Pressable>
         );
       }}
-      ListFooterComponent={<Text style={styles.footer}>{`Showing ${days} days from ${format(fromMs, 'MMM d')}`}</Text>}
+      ListFooterComponent={footer}
     />
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   content: { paddingHorizontal: spacing.lg, paddingBottom: 32, paddingTop: 4 },

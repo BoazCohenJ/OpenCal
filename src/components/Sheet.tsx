@@ -40,6 +40,12 @@ export function Sheet({
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
   });
+  // Ignore stray/double-tap presses on the backdrop right as the sheet is opening.
+  const openedAt = useRef(0);
+  const handleBackdropPress = () => {
+    if (Date.now() - openedAt.current < 300) return;
+    onClose();
+  };
 
   // eslint-disable-next-line react-hooks/refs -- handlers only read refs when gestures fire
   const [dragResponder] = useState(() =>
@@ -71,6 +77,7 @@ export function Sheet({
   useEffect(() => {
     if (!mounted) return;
     if (visible) {
+      openedAt.current = Date.now();
       progress.stopAnimation();
       dragY.setValue(0);
       Animated.spring(progress, { toValue: 1, useNativeDriver: true, isInteraction: false, damping: 22, stiffness: 240, mass: 0.9 }).start();
@@ -98,9 +105,13 @@ export function Sheet({
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.root, desktop && styles.rootDesktop]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        pointerEvents={visible ? 'auto' : 'none'}
+        style={[styles.root, desktop && styles.rootDesktop]}
+      >
         <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} accessibilityLabel="Close" />
         </Animated.View>
         <Animated.View
           style={[
