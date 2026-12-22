@@ -13,6 +13,8 @@ type Row = Record<string, any>;
 
 const parseJson = <T>(value: unknown, fallback: T): T => {
   if (typeof value !== 'string' || !value) return fallback;
+  // Most events have no tags, reminders or skipped dates; reading them is most of the parsing at launch.
+  if (value === '[]' && Array.isArray(fallback) && !fallback.length) return fallback;
   try {
     return JSON.parse(value) as T;
   } catch {
@@ -317,6 +319,27 @@ export function contentVersion(): string {
   return String(r?.v ?? '');
 }
 
+/** The columns rowToEvent reads. */
+const EVENT_COLUMNS = [
+  'id', 'title', 'description', 'startDate', 'endDate', 'isAllDay', 'floating', 'timeZone', 'location', 'calendarId', 'color',
+  'recurrenceRule', 'skippedDates', 'reminders', 'alarms', 'alarmsInQuiet', 'emoji', 'tags', 'alwaysShow',
+] as const;
+
+/**
+ * Every event row, ordered by start. Asked for as one JSON text: handing thousands of rows over
+ * from native code value by value took most of the time spent reading the database at launch.
+ */
+function allEventRows(): Row[] {
+  const json = db.getFirstSync<Row>(
+    `SELECT json_group_array(json_array(${EVENT_COLUMNS.join(', ')})) AS rows FROM (SELECT * FROM events ORDER BY startDate)`,
+  )?.rows;
+  return (JSON.parse(json ?? '[]') as unknown[][]).map((values) => {
+    const row: Row = {};
+    for (let i = 0; i < EVENT_COLUMNS.length; i++) row[EVENT_COLUMNS[i]!] = values[i];
+    return row;
+  });
+}
+
 /** All events ordered by start, or only those with the given ids (in no particular order). */
 export function loadEvents(ids?: string[]): Event[] {
   if (!ids) {
@@ -324,7 +347,7 @@ export function loadEvents(ids?: string[]): Event[] {
       db.getAllSync<Row>('SELECT eventId, startDate, endDate FROM pause_windows ORDER BY startDate'),
       'eventId',
     );
-    return db.getAllSync<Row>('SELECT * FROM events ORDER BY startDate').map((r) => rowToEvent(r, pauses));
+    return allEventRows().map((r) => rowToEvent(r, pauses));
   }
   const out: Event[] = [];
   // Chunked to stay well under SQLite's limit on bound parameters.

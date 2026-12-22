@@ -1,9 +1,10 @@
 import { addYears, endOfDay, startOfDay } from 'date-fns';
-import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { OptionalDateButton } from '../components/DateTimeField';
 import { Button, Chip, ColorDot, EmptyState, HeaderButton } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
+import type { Calendar } from '../models/Calendar';
 import type { Event } from '../models/Event';
 import type { ScreenProps } from '../navigation/types';
 import { shareICS } from '../services/exports';
@@ -24,6 +25,60 @@ interface RowData {
   searchText: string;
 }
 
+/** One event of the list. Memoized, so typing a search only draws the rows that come into it. */
+const EventRow = React.memo(function EventRow({ row, cal, color, onOpen }: {
+  row: RowData;
+  cal: Calendar | undefined;
+  color: string;
+  onOpen: (event: Event) => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { event: e, start, end, paused, next } = row;
+  return (
+    <Pressable
+      onPress={() => onOpen(e)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.item,
+        { borderLeftColor: color },
+        hovered && styles.itemHover,
+        pressed && { opacity: 0.85 },
+      ]}
+    >
+      <View style={styles.itemTop}>
+        {eventIconKey(e.emoji) ? <EventGlyph value={e.emoji} size={16} color={color} /> : null}
+        <Text style={styles.itemTitle} numberOfLines={1}>
+          {eventLabel(e)}
+        </Text>
+        {e.recurrenceRule ? (
+          <View style={styles.badge}>
+            <Icon name="repeat" size={12} color={colors.textMuted} />
+          </View>
+        ) : null}
+        {paused ? (
+          <View style={[styles.badge, styles.pausedBadge]}>
+            <Icon name="pause" size={11} color={colors.primary} />
+            <Text style={styles.pausedText}>Paused</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.itemMetaRow}>
+        {cal ? <ColorDot color={cal.color} size={8} /> : null}
+        <Text style={styles.itemMeta} numberOfLines={1}>
+          {cal?.name ?? 'No calendar'} · {e.recurrenceRule ? describeRRule(e.recurrenceRule, start) : formatRange(start, end, e.isAllDay)}
+        </Text>
+      </View>
+      <Text style={styles.itemNext} numberOfLines={1}>
+        {next ? `Next: ${formatRange(next.start, next.end, e.isAllDay)}` : 'Past'}
+        {e.location ? `  ·  ${e.location}` : ''}
+      </Text>
+      {e.tags.length ? <Text style={styles.tags}>{e.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
+    </Pressable>
+  );
+});
+
+const NO_ROWS: RowData[] = [];
+
 /** "Hidden" events list under Settings: a flat, filterable list of every event (not a grid). */
 export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'HiddenEvents'>) {
   const searching = route.params?.search === true;
@@ -42,7 +97,10 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
 
   // Compute nextOccurrence, parsed dates, pause state and search text once per dataset change,
   // instead of on every search keystroke.
+  // Left for right after the screen has opened, since it goes through every event.
+  const settled = useDeferredValue(true, false);
   const indexed = useMemo<RowData[]>(() => {
+    if (!settled) return NO_ROWS;
     const now = new Date();
     return events
       .map((event) => {
@@ -67,7 +125,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
         if (b.next) return 1;
         return b.start.getTime() - a.start.getTime();
       });
-  }, [events, calendarsById]);
+  }, [settled, events, calendarsById]);
 
   const rows = useMemo<RowData[]>(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -114,6 +172,14 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
     setFrom(null);
     setTo(null);
   };
+
+  const openEvent = useCallback((e: Event) => navigation.navigate('EventEdit', { eventId: e.id }), [navigation]);
+  const renderRow = useCallback(
+    ({ item }: { item: RowData }) => (
+      <EventRow row={item} cal={calendarsById[item.event.calendarId]} color={getEffectiveColor(item.event)} onOpen={openEvent} />
+    ),
+    [calendarsById, getEffectiveColor, openEvent],
+  );
 
   return (
     <View style={styles.screen}>
@@ -176,7 +242,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
         ) : null}
         <View style={styles.summaryRow}>
           <Text style={styles.summary}>
-            {rows.length} event{rows.length === 1 ? '' : 's'}
+            {settled ? `${rows.length} event${rows.length === 1 ? '' : 's'}` : ' '}
           </Text>
           {activeFilters > 0 ? (
             <Pressable onPress={clearAll} hitSlop={8}>
@@ -195,7 +261,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
         maxToRenderPerBatch={10}
         windowSize={7}
         ListEmptyComponent={
-          <EmptyState
+          !settled ? null : <EmptyState
             icon="search"
             title={events.length === 0 ? 'No events yet' : 'No events match these filters'}
           >
@@ -204,51 +270,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
             ) : null}
           </EmptyState>
         }
-        renderItem={({ item }) => {
-          const { event: e, start, end, paused } = item;
-          const cal = calendarsById[e.calendarId];
-          const effectiveColor = getEffectiveColor(e);
-          return (
-            <Pressable
-              onPress={() => navigation.navigate('EventEdit', { eventId: e.id })}
-              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-                styles.item,
-                { borderLeftColor: effectiveColor },
-                hovered && styles.itemHover,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.itemTop}>
-                {eventIconKey(e.emoji) ? <EventGlyph value={e.emoji} size={16} color={effectiveColor} /> : null}
-                <Text style={styles.itemTitle} numberOfLines={1}>
-                  {eventLabel(e)}
-                </Text>
-                {e.recurrenceRule ? (
-                  <View style={styles.badge}>
-                    <Icon name="repeat" size={12} color={colors.textMuted} />
-                  </View>
-                ) : null}
-                {paused ? (
-                  <View style={[styles.badge, styles.pausedBadge]}>
-                    <Icon name="pause" size={11} color={colors.primary} />
-                    <Text style={styles.pausedText}>Paused</Text>
-                  </View>
-                ) : null}
-              </View>
-              <View style={styles.itemMetaRow}>
-                {cal ? <ColorDot color={cal.color} size={8} /> : null}
-                <Text style={styles.itemMeta} numberOfLines={1}>
-                  {cal?.name ?? 'No calendar'} · {e.recurrenceRule ? describeRRule(e.recurrenceRule, start) : formatRange(start, end, e.isAllDay)}
-                </Text>
-              </View>
-              <Text style={styles.itemNext} numberOfLines={1}>
-                {item.next ? `Next: ${formatRange(item.next.start, item.next.end, e.isAllDay)}` : 'Past'}
-                {e.location ? `  ·  ${e.location}` : ''}
-              </Text>
-              {e.tags.length ? <Text style={styles.tags}>{e.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
-            </Pressable>
-          );
-        }}
+        renderItem={renderRow}
       />
     </View>
   );

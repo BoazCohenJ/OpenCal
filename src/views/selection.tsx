@@ -8,6 +8,7 @@ import type { Occurrence } from '../services/occurrences';
 import { createStyles, fonts, radius, shadow } from '../theme';
 import { readableOn } from '../utils/color';
 import { formatDelta } from '../utils/format';
+import { useStable } from '../utils/useStable';
 import { PX_PER_MIN } from './layout';
 
 /*
@@ -288,6 +289,45 @@ function DraggableSelectedBlock({
       {children}
     </Animated.View>
   );
+}
+
+/** What a block on the time grid can be asked to do. The same functions for as long as the view lives. */
+export interface BlockHandlers {
+  open: (o: Occurrence) => void;
+  toggle: (o: Occurrence) => void;
+  select: (o: Occurrence) => void;
+  drag: DragHandlers;
+}
+
+/**
+ * Wraps a view's handlers, which are new on every render, in ones that never change, so a memoized
+ * block is only drawn again when the event or its place does.
+ */
+export function useBlockHandlers({ open, toggle, select, drag }: BlockHandlers): BlockHandlers {
+  const stableOpen = useStable(open);
+  const stableToggle = useStable(toggle);
+  const stableSelect = useStable(select);
+  const onStart = useStable(drag.onStart);
+  const onMove = useStable(drag.onMove);
+  const onEnd = useStable(drag.onEnd);
+  return useMemo(
+    () => ({ open: stableOpen, toggle: stableToggle, select: stableSelect, drag: { onStart, onMove, onEnd } }),
+    [stableOpen, stableToggle, stableSelect, onStart, onMove, onEnd],
+  );
+}
+
+/** Where a memoized block goes and what it can do. Everything but the event is a plain value or never changes. */
+export interface BlockProps {
+  occ: Occurrence;
+  top: number;
+  /** Height of the event's slot; the block is drawn a little shorter to leave a gap. */
+  height: number;
+  left: number;
+  width: number;
+  selected: boolean;
+  selectionMode: boolean;
+  handlers: BlockHandlers;
+  offset: Animated.ValueXY;
 }
 
 /**

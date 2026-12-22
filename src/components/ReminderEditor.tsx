@@ -27,7 +27,7 @@ function splitMinutes(minutes: number): { amount: number; unit: Unit } {
  * that accepts any value down to the minute. For all-day events, `allDayTime` (minutes since
  * midnight) anchors the labels ("1 day before at 9:00 AM").
  */
-export function ReminderEditor({
+export const ReminderEditor = React.memo(function ReminderEditor({
   value,
   onChange,
   allDay = false,
@@ -175,7 +175,7 @@ export function ReminderEditor({
       </Sheet>
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { padding: spacing.md, gap: 8 },

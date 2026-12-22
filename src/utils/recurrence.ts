@@ -180,6 +180,18 @@ export function fastForwardRule(rule: RRule, fromMs: number): RRule {
   return new RRule({ ...o, ...pinned, dtstart });
 }
 
+/**
+ * A moment (ms) after which nothing in the series can start, read from UNTIL without building the
+ * rule; Infinity when it can't be told. UNTIL is a clock reading in some zone, so two days are
+ * added: enough for any zone and for the time of day.
+ */
+export function repeatsEndBy(rule: string): number {
+  const all = rule.match(/UNTIL=/gi);
+  if (all?.length !== 1) return Infinity;
+  const m = /(?:^|[;:])UNTIL=(\d{4})(\d{2})(\d{2})(?=T|;|$)/i.exec(rule);
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 2) : Infinity;
+}
+
 const isEmpty = (list: unknown[] | null | undefined): boolean => !list || list.length === 0;
 /** Monday = 0, like rrule, for a day counted from 1970-01-01 (a Thursday). */
 const weekdayOf = (day: number): number => (((day + 3) % 7) + 7) % 7;
@@ -189,25 +201,103 @@ const weekdayOf = (day: number): number => (((day + 3) % 7) + 7) % 7;
  * rules (the most common kind) are worked out directly, which is far cheaper than rrule's
  * period-by-period walk; everything else goes through rrule.
  */
-export function ruleBetween(rule: RRule, from: Date, to: Date): Date[] {
-  return plainDates(rule, from.getTime(), to.getTime()) ?? fastForwardRule(rule, from.getTime()).between(from, to, true, (_, i) => i < 10000);
+export function ruleBetween(rule: RepeatRule, from: Date, to: Date): Date[] {
+  if ('daily' in rule) return plainDates(rule, from.getTime(), to.getTime());
+  const plain = plainFromRRule(rule);
+  if (plain) return plainDates(plain, from.getTime(), to.getTime());
+  return fastForwardRule(rule, from.getTime()).between(from, to, true, (_, i) => i < 10000);
 }
 
-/** Dates of a daily or weekly rule with only BYDAY, INTERVAL, WKST and UNTIL, or null for any other rule. */
-function plainDates(rule: RRule, fromMs: number, toMs: number): Date[] | null {
+/** A daily or weekly rule with only BYDAY, INTERVAL, WKST and UNTIL. */
+export interface PlainRule {
+  daily: boolean;
+  /** First occurrence, as a wall clock instant. */
+  start: number;
+  until: number;
+  /** Time of day in ms. */
+  time: number;
+  /** null: every day of the period. */
+  weekdays: Set<number> | null;
+  interval: number;
+  wkst: number;
+}
+
+/** What expanding an event needs: a plain rule, or an rrule for everything else. */
+export type RepeatRule = PlainRule | RRule;
+
+/**
+ * Like createRuleAt, but reads plain daily and weekly rules straight from their text. Building an
+ * RRule costs far more than working out its dates, and it was most of the time spent on first draw.
+ */
+export function compileRuleAt(rule: string, wallStart: Date): RepeatRule | null {
+  return parsePlainRule(rule, wallStart) ?? createRuleAt(rule, wallStart);
+}
+
+/** null for anything but the exact, well-formed parts it knows; rrule then decides. */
+function parsePlainRule(rule: string, wallStart: Date): PlainRule | null {
+  const start = wallStart.getTime();
+  if (Number.isNaN(start)) return null;
+  let daily: boolean | null = null;
+  let until = Infinity;
+  let interval = 1;
+  let wkst = 0;
+  let weekdays: Set<number> | null = null;
+  const seen = new Set<string>();
+  for (const part of rule.replace(/^RRULE:/, '').split(';')) {
+    const eq = part.indexOf('=');
+    const name = part.slice(0, eq);
+    const value = part.slice(eq + 1);
+    if (eq < 1 || seen.has(name)) return null;
+    seen.add(name);
+    if (name === 'FREQ') {
+      if (value !== 'DAILY' && value !== 'WEEKLY') return null;
+      daily = value === 'DAILY';
+    } else if (name === 'INTERVAL') {
+      if (!/^[1-9]\d{0,3}$/.test(value)) return null;
+      interval = Number(value);
+    } else if (name === 'WKST') {
+      wkst = WEEKDAY_CODES.indexOf(value);
+      if (wkst < 0) return null;
+    } else if (name === 'BYDAY') {
+      weekdays = new Set(value.split(',').map((code) => WEEKDAY_CODES.indexOf(code)));
+      if (weekdays.has(-1)) return null;
+    } else if (name === 'UNTIL') {
+      const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?$/.exec(value);
+      if (!m) return null;
+      until = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0));
+    } else return null;
+  }
+  if (daily === null) return null;
+  // Without BYDAY a weekly rule repeats on the weekday it starts on.
+  if (!daily && !weekdays) weekdays = new Set([weekdayOf(Math.floor(start / DAY_MS))]);
+  const time = ((wallStart.getUTCHours() * 60 + wallStart.getUTCMinutes()) * 60 + wallStart.getUTCSeconds()) * 1000;
+  return { daily, start, until, time, weekdays, interval, wkst };
+}
+
+/** The plain form of an rrule, or null when it uses parts a plain rule can't express. */
+function plainFromRRule(rule: RRule): PlainRule | null {
   const o = rule.options;
   const daily = o.freq === RRule.DAILY;
   if (!daily && o.freq !== RRule.WEEKLY) return null;
   if (o.count != null || o.byeaster != null || !isEmpty(o.bysetpos) || !isEmpty(o.bymonth) || !isEmpty(o.bymonthday)) return null;
   if (!isEmpty(o.bynmonthday) || !isEmpty(o.byyearday) || !isEmpty(o.byweekno) || !isEmpty(o.bynweekday)) return null;
   if (o.byhour?.length !== 1 || o.byminute?.length !== 1 || o.bysecond?.length !== 1) return null;
-  const start = o.dtstart.getTime();
-  const end = Math.min(toMs, o.until ? o.until.getTime() : Infinity);
-  const time = ((o.byhour[0]! * 60 + o.byminute[0]!) * 60 + o.bysecond[0]!) * 1000;
-  const weekdays = isEmpty(o.byweekday) ? null : new Set(o.byweekday);
-  const interval = o.interval || 1;
+  return {
+    daily,
+    start: o.dtstart.getTime(),
+    until: o.until ? o.until.getTime() : Infinity,
+    time: ((o.byhour[0]! * 60 + o.byminute[0]!) * 60 + o.bysecond[0]!) * 1000,
+    weekdays: isEmpty(o.byweekday) ? null : new Set(o.byweekday),
+    interval: o.interval || 1,
+    wkst: o.wkst,
+  };
+}
+
+function plainDates(rule: PlainRule, fromMs: number, toMs: number): Date[] {
+  const { daily, start, time, weekdays, interval, wkst } = rule;
+  const end = Math.min(toMs, rule.until);
   // Which period (day, or week starting on WKST) a day is in; the rule repeats every `interval` of them.
-  const period = (day: number) => (daily ? day : Math.floor((day - ((weekdayOf(day) - o.wkst + 7) % 7)) / 7));
+  const period = (day: number) => (daily ? day : Math.floor((day - ((weekdayOf(day) - wkst + 7) % 7)) / 7));
   const startDay = Math.floor(start / DAY_MS);
   const first = period(startDay);
   const out: Date[] = [];

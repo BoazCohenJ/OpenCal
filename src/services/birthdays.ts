@@ -46,6 +46,9 @@ export function parseBirthDate(birthDate: string): Date {
   return hasNoYear(birthDate) ? parseDayKey(`2000-${birthDate.slice(YEARLESS_PREFIX.length)}`) : parseDayKey(birthDate);
 }
 
+/** Occurrences already made for a birthday, by start; given again so views can tell nothing changed. */
+const made = new WeakMap<Birthday, Map<number, Occurrence>>();
+
 /** All-day occurrences for every birthday (from the 1st onwards) on a day overlapping [rangeStart, rangeEnd). */
 export function expandBirthdays(birthdays: Birthday[], rangeStart: Date, rangeEnd: Date): Occurrence[] {
   const out: Occurrence[] = [];
@@ -53,11 +56,18 @@ export function expandBirthdays(birthdays: Birthday[], rangeStart: Date, rangeEn
     const noYear = hasNoYear(b.birthDate);
     const birth = parseBirthDate(b.birthDate);
     if (Number.isNaN(birth.getTime())) continue;
+    let known = made.get(b);
+    if (!known) made.set(b, (known = new Map()));
     for (let year = rangeStart.getFullYear(); year <= rangeEnd.getFullYear(); year++) {
       const age = year - birth.getFullYear();
       if (!noYear && age < 1) continue;
       const start = birthdayIn(birth, year);
       if (start < startOfDay(rangeStart) || start >= rangeEnd) continue;
+      const before = known.get(start.getTime());
+      if (before) {
+        out.push(before);
+        continue;
+      }
       const end = addDays(start, 1);
       end.setMilliseconds(-1);
       const event: Event = {
@@ -73,7 +83,9 @@ export function expandBirthdays(birthdays: Birthday[], rangeStart: Date, rangeEn
         emoji: 'icon:cake',
         tags: [],
       };
-      out.push({ key: `${event.id}@${format(start, 'yyyy')}`, event, start, end, color: BIRTHDAY_COLOR });
+      const occurrence = { key: `${event.id}@${format(start, 'yyyy')}`, event, start, end, color: BIRTHDAY_COLOR };
+      known.set(start.getTime(), occurrence);
+      out.push(occurrence);
     }
   }
   return out;

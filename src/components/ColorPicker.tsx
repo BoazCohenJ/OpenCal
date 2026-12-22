@@ -15,7 +15,7 @@ import { Button, TextField } from './ui';
  * Named palette, the user's saved colors, color wheel and manual hex input. When `inheritColor` is given, clearing the value
  * (Reset / empty hex) falls back to the inherited calendar color.
  */
-export function ColorPicker({
+export const ColorPicker = React.memo(function ColorPicker({
   value,
   onChange,
   inheritColor,
@@ -215,7 +215,7 @@ export function ColorPicker({
       {!valid ? <Text style={styles.error}>Use a 3 or 6 digit hex code, e.g. #FF8800</Text> : null}
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { padding: 16, gap: 14 },

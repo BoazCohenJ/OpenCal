@@ -1,12 +1,11 @@
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
-import type { RRule } from 'rrule';
 import type { Calendar } from '../models/Calendar';
 import type { ColorRule } from '../models/ColorRule';
 import type { Event } from '../models/Event';
 import type { PauseWindow } from '../models/PauseWindow';
 import { DEFAULT_EVENT_COLOR } from '../utils/color';
 import { dayKey, deviceTimeZone, parseTimestamp } from '../utils/dates';
-import { createRuleAt, ruleBetween } from '../utils/recurrence';
+import { compileRuleAt, repeatsEndBy, ruleBetween, type RepeatRule } from '../utils/recurrence';
 import { wallDayKey } from '../utils/timeZones';
 import { eventClock, type EventClock } from './eventTimes';
 
@@ -62,8 +61,9 @@ function overlaps(start: Date, end: Date, rangeStart: Date, rangeEnd: Date): boo
 
 /** Everything about an event that doesn't depend on the range asked for, worked out once. */
 interface Prepared {
-  /** What it was prepared against; a change to either means preparing again. */
+  /** The calendar it was prepared against. Another one changes the color and maybe the pauses, not the rule. */
   calendar: Calendar | undefined;
+  /** The phone's zone it was prepared in; a change means preparing again. */
   zone: string | null;
   /**
    * The keyword rules `color` was worked out with. Only the color depends on them, so different
@@ -76,11 +76,38 @@ interface Prepared {
   allDaySpanDays: number;
   color: string;
   clock: EventClock;
-  rule: RRule | null;
+  /** Built when a range first needs it (undefined until then); null when the event doesn't repeat. */
+  rule: RepeatRule | null | undefined;
+  /** Nothing of a repeating event is left at or after this moment (Infinity: unknown). */
+  over: number;
   pauses: PauseWindow[];
   skipped: Set<string>;
-  /** Start instants (ms) of the repeats whose date on the event's clock falls in each year, filled on demand. */
-  years: Map<number, number[]>;
+  /** Start instants (ms) of the repeats whose date on the event's clock falls in each period (see periodOf), filled on demand. */
+  periods: Map<number, number[]>;
+  /**
+   * Occurrences already handed out, by start. The same one is given again while nothing about it
+   * changed, so views can tell an untouched event by identity and skip drawing it. Never mutate one.
+   */
+  made: Map<number, Occurrence>;
+}
+
+interface Times {
+  zone: string | null;
+  start: number;
+  end: number;
+}
+
+const timesCache = new WeakMap<Event, Times>();
+
+/** The event's stored start and end in ms, kept so re-indexing after an edit doesn't parse them all again. */
+function timesOf(event: Event, zone: string | null): Times {
+  let t = timesCache.get(event);
+  // Floating times read differently in another zone.
+  if (!t || t.zone !== zone) {
+    t = { zone, start: parseTimestamp(event.startDate).getTime(), end: parseTimestamp(event.endDate).getTime() };
+    timesCache.set(event, t);
+  }
+  return t;
 }
 
 // Keyed by the event object itself: stored events are replaced, never mutated, when they change.
@@ -88,48 +115,73 @@ const prepared = new WeakMap<Event, Prepared>();
 
 function prepare(event: Event, calendar: Calendar | undefined, zone: string | null, rules: ColorRule[]): Prepared | null {
   const cached = prepared.get(event);
-  if (cached && cached.calendar === calendar && cached.zone === zone) {
-    if (cached.rules !== rules) {
+  if (cached && cached.zone === zone) {
+    if (cached.calendar !== calendar || cached.rules !== rules) {
+      if (!samePauses(cached.calendar?.pauseWindows, calendar?.pauseWindows)) {
+        cached.pauses = [...event.pauseWindows, ...(calendar?.pauseWindows ?? [])];
+        cached.periods.clear();
+      }
+      cached.calendar = calendar;
       cached.rules = rules;
-      cached.color = getEffectiveColor(event, calendar, rules);
+      const color = getEffectiveColor(event, calendar, rules);
+      if (color !== cached.color) {
+        cached.color = color;
+        cached.made.clear();
+      }
     }
     return cached;
   }
-  const start = parseTimestamp(event.startDate).getTime();
-  const end = parseTimestamp(event.endDate).getTime();
+  const { start, end } = timesOf(event, zone);
   if (Number.isNaN(start) || Number.isNaN(end)) return null;
-  const clock = eventClock(event);
+  const duration = Math.max(0, end - start);
   const p: Prepared = {
     calendar,
     rules,
     zone,
     start,
     end,
-    duration: Math.max(0, end - start),
+    duration,
     allDaySpanDays: event.isAllDay ? differenceInCalendarDays(new Date(end), new Date(start)) : 0,
     color: getEffectiveColor(event, calendar, rules),
-    clock,
-    rule: event.recurrenceRule ? createRuleAt(event.recurrenceRule, clock.toWall(new Date(start))) : null,
+    clock: eventClock(event),
+    rule: event.recurrenceRule ? undefined : null,
+    // Never before the event's own end: a rule that turns out invalid leaves a one-off. A day on
+    // top of the duration covers all-day repeats, which run to the end of their last day.
+    over: event.recurrenceRule ? Math.max(start, end, repeatsEndBy(event.recurrenceRule)) + duration + 2 * 86400000 : Infinity,
     pauses: [...event.pauseWindows, ...(calendar?.pauseWindows ?? [])],
     skipped: new Set(event.skippedDates ?? []),
-    years: new Map(),
+    periods: new Map(),
+    made: new Map(),
   };
   prepared.set(event, p);
   return p;
 }
 
-/** Repeats starting in `year` on the event's clock, minus paused and skipped days (ascending). */
-function repeatsInYear(p: Prepared, rule: RRule, year: number): number[] {
-  let list = p.years.get(year);
+function samePauses(a: PauseWindow[] = [], b: PauseWindow[] = []): boolean {
+  return a === b || (a.length === b.length && a.every((w, i) => w.startDate === b[i]!.startDate && w.endDate === b[i]!.endDate));
+}
+
+/**
+ * How much of a series is worked out at a time: a quarter for plain rules, so drawing one page
+ * doesn't cost a year of every series; a year for the rest, where each look into the rule is what's slow.
+ */
+const monthsAtOnce = (rule: RepeatRule): number => ('daily' in rule ? 3 : 12);
+/** Counted from 2000, since Date.UTC reads years below 100 as 19xx. */
+const periodStart = (period: number, months: number): number => Date.UTC(2000, period * months - 2000 * 12, 1);
+const periodOf = (wall: Date, months: number): number => Math.floor((wall.getUTCFullYear() * 12 + wall.getUTCMonth()) / months);
+
+/** Repeats starting in a period on the event's clock, minus paused and skipped days (ascending). */
+function repeatsIn(p: Prepared, rule: RepeatRule, period: number, months: number): number[] {
+  let list = p.periods.get(period);
   if (!list) {
-    const from = Date.UTC(year, 0, 1);
-    const walls = ruleBetween(rule, new Date(from), new Date(Date.UTC(year + 1, 0, 1) - 1));
+    const walls = ruleBetween(rule, new Date(periodStart(period, months)), new Date(periodStart(period + 1, months) - 1));
+    const all = !p.skipped.size && !p.pauses.length;
     list = [];
     for (const wall of walls) {
-      const k = wallDayKey(wall);
-      if (!p.skipped.has(k) && !isDayInPauseWindows(k, p.pauses)) list.push(p.clock.fromWall(wall).getTime());
+      const k = all ? '' : wallDayKey(wall);
+      if (all || (!p.skipped.has(k) && !isDayInPauseWindows(k, p.pauses))) list.push(p.clock.fromWall(wall).getTime());
     }
-    p.years.set(year, list);
+    p.periods.set(period, list);
   }
   return list;
 }
@@ -140,6 +192,21 @@ const overlapsMs = (start: number, end: number, rangeStart: number, rangeEnd: nu
 function allDayEnd(s: number, spanDays: number): Date {
   const d = new Date(s);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + spanDays, 23, 59, 59, 999);
+}
+
+function occurrenceAt(event: Event, p: Prepared, start: number): Occurrence {
+  let o = p.made.get(start);
+  if (!o) {
+    o = {
+      key: `${event.id}@${start}`,
+      event,
+      start: new Date(start),
+      end: event.isAllDay ? allDayEnd(start, p.allDaySpanDays) : new Date(start + p.duration),
+      color: p.color,
+    };
+    p.made.set(start, o);
+  }
+  return o;
 }
 
 /** First index in ascending `list` with `list[i] >= target`. */
@@ -159,7 +226,7 @@ function lowerBound(list: number[], target: number): number {
  * Repeats are worked out on the event's own clock (its time zone for fixed events, see eventClock).
  * An occurrence of a recurring event is skipped when its date (on that clock) falls in either
  * the event's own pause windows or its calendar's pause windows, or is one of its skipped dates.
- * Parsed dates, the rule and the repeats of each year are cached per event object.
+ * Parsed dates, the rule and the repeats of each period are cached per event object.
  */
 export function expandEvent(
   event: Event,
@@ -184,43 +251,36 @@ function expandPreparedInto(
 ): void {
   const p = prepare(event, calendar, zone, rules);
   if (!p) return;
+  if (p.rule === undefined) {
+    // Most repeating events in an old calendar are over (or not started yet): no need for their rule.
+    if (re <= p.start || rs >= p.over) return;
+    p.rule = compileRuleAt(event.recurrenceRule!, p.clock.toWall(new Date(p.start)));
+  }
   if (!p.rule) {
-    if (overlapsMs(p.start, p.end, rs, re)) {
-      out.push({
-        key: `${event.id}@${p.start}`,
-        event,
-        start: new Date(p.start),
-        end: event.isAllDay ? allDayEnd(p.start, p.allDaySpanDays) : new Date(p.start + p.duration),
-        color: p.color,
-      });
-    }
+    if (overlapsMs(p.start, p.end, rs, re)) out.push(occurrenceAt(event, p, p.start));
     return;
   }
-  // Nothing repeats before the first occurrence.
-  if (re <= p.start) return;
+  // Nothing repeats before the first occurrence, or after the last.
+  if (re <= p.start || rs >= p.over) return;
 
   const isAllDay = event.isAllDay;
   // Allow a 2-hour DST margin on all-day span width when pruning by start time.
   const maxSpan = isAllDay ? (p.allDaySpanDays + 1) * 86400000 + 7200000 : p.duration;
   const minStart = rs - maxSpan;
-  const first = p.clock.toWall(new Date(Math.max(minStart, p.start))).getUTCFullYear();
-  const last = p.clock.toWall(new Date(re)).getUTCFullYear();
+  const months = monthsAtOnce(p.rule);
+  const first = periodOf(p.clock.toWall(new Date(Math.max(minStart, p.start))), months);
+  const last = periodOf(p.clock.toWall(new Date(re)), months);
 
-  for (let year = first; year <= last; year++) {
-    const list = repeatsInYear(p, p.rule, year);
+  for (let period = first; period <= last; period++) {
+    const list = repeatsIn(p, p.rule, period, months);
     for (let i = lowerBound(list, minStart); i < list.length; i++) {
       const s = list[i]!;
       if (s >= re) break;
       if (isAllDay) {
-        const end = allDayEnd(s, p.allDaySpanDays);
-        if (overlapsMs(s, end.getTime(), rs, re)) {
-          out.push({ key: `${event.id}@${s}`, event, start: new Date(s), end, color: p.color });
-        }
-      } else {
-        const endMs = s + p.duration;
-        if (overlapsMs(s, endMs, rs, re)) {
-          out.push({ key: `${event.id}@${s}`, event, start: new Date(s), end: new Date(endMs), color: p.color });
-        }
+        const o = occurrenceAt(event, p, s);
+        if (overlapsMs(s, o.end.getTime(), rs, re)) out.push(o);
+      } else if (overlapsMs(s, s + p.duration, rs, re)) {
+        out.push(occurrenceAt(event, p, s));
       }
     }
   }
@@ -252,8 +312,7 @@ function getEventIndex(events: Event[], zone: string | null): EventIndex {
     if (e.recurrenceRule) {
       recurring.push(e);
     } else {
-      const start = parseTimestamp(e.startDate).getTime();
-      const end = parseTimestamp(e.endDate).getTime();
+      const { start, end } = timesOf(e, zone);
       if (!Number.isNaN(start) && !Number.isNaN(end)) oneOffs.push({ event: e, start, end });
     }
   }
@@ -307,6 +366,10 @@ export function expandEvents(
   return out.sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime());
 }
 
+/** Whether two lists hold the very same occurrences in the same order (see Prepared.made). */
+export const sameOccurrences = (a: Occurrence[], b: Occurrence[]): boolean =>
+  a === b || (a.length === b.length && a.every((o, i) => o === b[i]));
+
 export function occurrencesForDay(occs: Occurrence[], day: Date): Occurrence[] {
   const s = startOfDay(day);
   const e = addDays(s, 1);
@@ -341,7 +404,8 @@ export function occurrencesByDay(occs: Occurrence[], from: Date, count: number):
 
 /** Next occurrence at or after `from` (searches up to 5 years ahead). */
 export function nextOccurrence(event: Event, calendar: Calendar | undefined, from: Date): Occurrence | null {
-  for (const days of [31, 366, 366 * 5]) {
+  // Only repeats are worth looking for in steps; a one-off is either ahead or it isn't.
+  for (const days of event.recurrenceRule ? [31, 366, 366 * 5] : [366 * 5]) {
     const occs = expandEvent(event, calendar, from, addDays(from, days));
     if (occs.length) return occs[0] ?? null;
   }

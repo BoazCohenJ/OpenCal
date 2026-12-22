@@ -11,14 +11,13 @@ import { atMinutes, dayKey, formatTime, minutesSinceMidnight } from '../utils/da
 import { eventLabel } from '../utils/format';
 import { DraftBlock, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
-import { layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress, spanInfo, type PositionedOccurrence } from './layout';
-import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useEventSelection, type PendingMove, type SelectedOccurrence } from './selection';
-import { GRID_HEIGHT, HourGutter, HourLines, NowLine, type TimeGridHandle } from './TimeGrid';
+import { layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress, spanInfo } from './layout';
+import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
+import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
-function EventContent({ pos, selectionMode, selected }: { pos: PositionedOccurrence; selectionMode: boolean; selected: boolean }) {
+function EventContent({ occ, height, selectionMode, selected }: { occ: Occurrence; height: number; selectionMode: boolean; selected: boolean }) {
   const styles = useStyles();
-  const { occ } = pos;
-  const tall = pos.height >= 44;
+  const tall = height >= 44;
   const fg = readableOn(occ.color);
   return (
     <View style={[styles.blockInner, tall && styles.blockInnerTall]}>
@@ -47,7 +46,30 @@ function EventContent({ pos, selectionMode, selected }: { pos: PositionedOccurre
   );
 }
 
+/** One event on the day. Memoized, so an edit or a swipe draws only the blocks that changed. */
+const DayBlock = React.memo(function DayBlock({ occ, top, height, left, width, selected, selectionMode, handlers, offset }: BlockProps) {
+  const styles = useStyles();
+  return (
+    <SelectableBlock
+      style={[styles.block, { top, height: height - 2, left, width, backgroundColor: occ.color }]}
+      selectedStyle={[styles.blockSelected, { borderColor: readableOn(occ.color) }]}
+      selected={selected}
+      selectionMode={selectionMode}
+      drag={handlers.drag}
+      offset={offset}
+      onOpen={() => handlers.open(occ)}
+      onToggle={() => handlers.toggle(occ)}
+      onLongPress={() => handlers.select(occ)}
+      accessibilityLabel={occ.event.title}
+    >
+      <EventContent occ={occ} height={height} selectionMode={selectionMode} selected={selected} />
+    </SelectableBlock>
+  );
+});
+
 export const DayView = React.memo(function DayView({
+  today,
+  pageWidth,
   date,
   occurrences,
   onPressEvent,
@@ -61,6 +83,10 @@ export const DayView = React.memo(function DayView({
   onScrollY,
   ref,
 }: {
+  /** Today's day key, so a page kept past midnight moves its marker. */
+  today: string;
+  /** Width of the page, 0 until it's known. */
+  pageWidth: number;
   date: Date;
   occurrences: Occurrence[];
   onPressEvent: (o: Occurrence) => void;
@@ -81,9 +107,10 @@ export const DayView = React.memo(function DayView({
 }) {
   const styles = useStyles();
   const key = dayKey(date);
-  const [columnWidth, setColumnWidth] = useState(0);
+  // Known from the page's width before the first layout, so the events are there in the first frame.
+  const [columnWidth, setColumnWidth] = useState(() => Math.max(0, pageWidth - GUTTER_WIDTH));
   const scrollRef = useRef<ScrollView>(null);
-  const isToday = isSameDay(date, new Date());
+  const isToday = key === today;
   // Vertical-only drags here (columnWidth 0): sideways swipes change the day.
   const {
     selected,
@@ -101,6 +128,7 @@ export const DayView = React.memo(function DayView({
     offset,
     scrollEnabled,
   } = useEventSelection({ resetKey: `${key}:${active}`, columnWidth: 0, occurrences, onCommitMoves, onSelectionModeChange });
+  const handlers = useBlockHandlers({ open: onPressEvent, toggle, select, drag });
   const [draftDragging, setDraftDragging] = useState(false);
   const allDay = useMemo(() => displayed.filter((o) => o.event.isAllDay), [displayed]);
   const timed = useMemo(() => layoutTimed(displayed.filter((o) => !o.event.isAllDay), date), [displayed, date]);
@@ -163,11 +191,11 @@ export const DayView = React.memo(function DayView({
       >
         <View style={[styles.grid, { height: GRID_HEIGHT }]}>
           <HourGutter />
-          <View style={styles.column} onLayout={(e) => setColumnWidth(e.nativeEvent.layout.width)}>
+          <View style={styles.column} onLayout={(e) => setColumnWidth(measuredWidth(e.nativeEvent.layout.width))}>
             <HourLines />
             <Pressable style={[StyleSheet.absoluteFill, styles.slot]} onPress={handleSlotPress} accessibilityLabel="Add event at this time" />
             {columnWidth > 0 &&
-              timed.map((pos) => {
+              timed.map((pos, i) => {
                 const inner = columnWidth - 8;
                 if (isFoldBlock(pos.occ)) {
                   const fold = foldOf(pos.occ)!;
@@ -182,31 +210,22 @@ export const DayView = React.memo(function DayView({
                   );
                 }
                 const isSelected = selected.includes(pos.occ.key);
+                const { left, width } = placeX(pos, inner);
                 return (
-                  <SelectableBlock
-                    key={pos.occ.key}
-                    style={[
-                      styles.block,
-                      {
-                        top: pos.top,
-                        height: pos.height - 2,
-                        left: 2 + placeX(pos, inner).left,
-                        width: placeX(pos, inner).width - 3,
-                        backgroundColor: pos.occ.color,
-                      },
-                    ]}
-                    selectedStyle={[styles.blockSelected, { borderColor: readableOn(pos.occ.color) }]}
+                  // By place, so a page that moves to another day fills in the same blocks. A checked
+                  // one is keyed by its event, since it must stay itself while it's dragged about.
+                  <DayBlock
+                    key={isSelected ? pos.occ.key : i}
+                    occ={pos.occ}
+                    top={pos.top}
+                    height={pos.height}
+                    left={2 + left}
+                    width={width - 3}
                     selected={isSelected}
                     selectionMode={selectionMode}
-                    drag={drag}
+                    handlers={handlers}
                     offset={offset}
-                    onOpen={() => onPressEvent(pos.occ)}
-                    onToggle={() => toggle(pos.occ)}
-                    onLongPress={() => select(pos.occ)}
-                    accessibilityLabel={pos.occ.event.title}
-                  >
-                    <EventContent pos={pos} selectionMode={selectionMode} selected={isSelected} />
-                  </SelectableBlock>
+                  />
                 );
               })}
             {isToday ? <NowLine /> : null}

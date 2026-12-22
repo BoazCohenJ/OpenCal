@@ -51,6 +51,109 @@ function dayPages(getOccurrences: (from: Date, to: Date) => Occurrence[], fromMs
   };
 }
 
+/** One event (or folded block). Memoized, so loading more days or editing one event leaves the other rows alone. */
+const ScheduleRow = React.memo(function ScheduleRow({
+  occ: o,
+  past,
+  live,
+  onPressEvent,
+  onToggleFold,
+}: {
+  occ: Occurrence;
+  past: boolean;
+  /** Happening now. */
+  live: boolean;
+  onPressEvent: (o: Occurrence) => void;
+  onToggleFold: (fold: FoldInfo) => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const allDay = o.event.isAllDay;
+  const fold = foldOf(o);
+  if (fold) {
+    const count = fold.members.length;
+    const extra = fold.expanded ? 'Tap to fold' : fold.shown ? `${fold.shown} shown below` : 'Tap to show them';
+    return (
+      <Pressable
+        onPress={() => onToggleFold(fold)}
+        accessibilityRole="button"
+        accessibilityLabel={`${o.event.title}, ${count} events. ${extra}`}
+        style={({ pressed }) => [
+          styles.item,
+          styles.foldItem,
+          { backgroundColor: softBg(o.color), borderColor: o.color },
+          past && styles.past,
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={styles.time}>
+          <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
+          <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
+        </View>
+        <View style={[styles.bar, { backgroundColor: o.color }]} />
+        <View style={styles.body}>
+          <Text style={[styles.title, { color: deepText(o.color) }]} numberOfLines={1}>
+            {o.event.title}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {count} events · {extra}
+          </Text>
+        </View>
+        <View style={styles.foldIcon}>
+          <Icon name={fold.expanded ? 'chevron-up' : 'chevron-down'} size={18} color={deepText(o.color)} />
+        </View>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => onPressEvent(o)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.item,
+        live && styles.liveItem,
+        inFoldOf(o) && [styles.inFold, { borderLeftColor: o.color }],
+        past && styles.past,
+        hovered && styles.itemHover,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.time}>
+        {allDay ? (
+          <Text style={styles.timeMain} numberOfLines={1}>All day</Text>
+        ) : (
+          <>
+            <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
+            <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
+          </>
+        )}
+      </View>
+      <View style={[styles.bar, { backgroundColor: o.color }]} />
+      <View style={styles.body}>
+        <View style={styles.titleRow}>
+          {eventIconKey(o.event.emoji) ? <EventGlyph value={o.event.emoji} size={15} color={o.color} /> : null}
+          <Text style={styles.title} numberOfLines={1}>
+            {eventLabel(o.event)}
+          </Text>
+          {live ? (
+            <View style={styles.liveBadge}>
+              <Text style={styles.liveBadgeText}>NOW</Text>
+            </View>
+          ) : null}
+          {o.event.recurrenceRule ? <Icon name="repeat" size={12} color={colors.textFaint} /> : null}
+        </View>
+        {o.event.location ? (
+          <View style={styles.metaRow}>
+            <Icon name="map-pin" size={12} color={colors.textMuted} />
+            <Text style={styles.meta} numberOfLines={1}>
+              {o.event.location}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+});
+
 /**
  * Agenda list: every day that has something on it, starting at `start`, loading further ahead as
  * you scroll. Today is always shown (even when empty) so you know where "now" is.
@@ -70,7 +173,6 @@ export const ScheduleView = React.memo(function ScheduleView({
   onToggleFold: (fold: FoldInfo) => void;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const fromMs = startOfDay(start).getTime();
   const [days, setDays] = useState(PAGE_DAYS);
   // Restart the window whenever the start day changes (arrows / "Today").
@@ -147,94 +249,15 @@ export const ScheduleView = React.memo(function ScheduleView({
           </View>
         );
       }}
-      renderItem={({ item: o }) => {
-        const allDay = o.event.isAllDay;
-        const past = o.end < now;
-        const live = !allDay && o.start <= now && o.end > now;
-        const fold = foldOf(o);
-        if (fold) {
-          const count = fold.members.length;
-          const extra = fold.expanded ? 'Tap to fold' : fold.shown ? `${fold.shown} shown below` : 'Tap to show them';
-          return (
-            <Pressable
-              onPress={() => onToggleFold(fold)}
-              accessibilityRole="button"
-              accessibilityLabel={`${o.event.title}, ${count} events. ${extra}`}
-              style={({ pressed }) => [
-                styles.item,
-                styles.foldItem,
-                { backgroundColor: softBg(o.color), borderColor: o.color },
-                past && styles.past,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.time}>
-                <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
-                <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
-              </View>
-              <View style={[styles.bar, { backgroundColor: o.color }]} />
-              <View style={styles.body}>
-                <Text style={[styles.title, { color: deepText(o.color) }]} numberOfLines={1}>
-                  {o.event.title}
-                </Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {count} events · {extra}
-                </Text>
-              </View>
-              <View style={styles.foldIcon}>
-                <Icon name={fold.expanded ? 'chevron-up' : 'chevron-down'} size={18} color={deepText(o.color)} />
-              </View>
-            </Pressable>
-          );
-        }
-        return (
-          <Pressable
-            onPress={() => onPressEvent(o)}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              styles.item,
-              live && styles.liveItem,
-              inFoldOf(o) && [styles.inFold, { borderLeftColor: o.color }],
-              past && styles.past,
-              hovered && styles.itemHover,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.time}>
-              {allDay ? (
-                <Text style={styles.timeMain} numberOfLines={1}>All day</Text>
-              ) : (
-                <>
-                  <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
-                  <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
-                </>
-              )}
-            </View>
-            <View style={[styles.bar, { backgroundColor: o.color }]} />
-            <View style={styles.body}>
-              <View style={styles.titleRow}>
-                {eventIconKey(o.event.emoji) ? <EventGlyph value={o.event.emoji} size={15} color={o.color} /> : null}
-                <Text style={styles.title} numberOfLines={1}>
-                  {eventLabel(o.event)}
-                </Text>
-                {live ? (
-                  <View style={styles.liveBadge}>
-                    <Text style={styles.liveBadgeText}>NOW</Text>
-                  </View>
-                ) : null}
-                {o.event.recurrenceRule ? <Icon name="repeat" size={12} color={colors.textFaint} /> : null}
-              </View>
-              {o.event.location ? (
-                <View style={styles.metaRow}>
-                  <Icon name="map-pin" size={12} color={colors.textMuted} />
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {o.event.location}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </Pressable>
-        );
-      }}
+      renderItem={({ item: o }) => (
+        <ScheduleRow
+          occ={o}
+          past={o.end < now}
+          live={!o.event.isAllDay && o.start <= now && o.end > now}
+          onPressEvent={onPressEvent}
+          onToggleFold={onToggleFold}
+        />
+      )}
       ListFooterComponent={footer}
     />
   );

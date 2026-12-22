@@ -30,7 +30,7 @@ const UNIT: Record<Exclude<RepeatFreq, 'none'>, [string, string]> = {
 };
 
 /** Visual editor over an RRULE string (recurrence math is delegated to rrule.js). */
-export function RecurrenceEditor({
+export const RecurrenceEditor = React.memo(function RecurrenceEditor({
   value,
   start,
   onChange,
@@ -127,7 +127,7 @@ export function RecurrenceEditor({
       <Text style={styles.summary}>{describeRepeat(config)}</Text>
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { padding: 16, gap: 14 },

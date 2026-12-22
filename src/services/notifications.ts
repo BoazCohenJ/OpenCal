@@ -6,7 +6,7 @@ import type { NotificationPrefs } from '../models/NotificationPrefs';
 import { atMinutes, formatRange } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 import { activeFocusPeriod, expandFocusWindows, focusStateAt } from './focus';
-import { expandEvents } from './occurrences';
+import { expandEvents, type Occurrence } from './occurrences';
 
 /** Cap on queued reminders: the app reschedules on every launch, so only the soonest need to be pending. */
 export const MAX_SCHEDULED = 60;
@@ -64,11 +64,24 @@ export function planReminders(
   prefs: NotificationPrefs,
   now = new Date(),
 ): PendingReminder[] {
+  return findReminders(events, calendarsById, prefs, now).map(describeReminder);
+}
+
+/** A reminder before its text is written, which costs more than finding it. */
+type FoundReminder = Omit<PendingReminder, 'title' | 'body'> & { occ: Occurrence };
+
+const describeReminder = ({ occ, ...reminder }: FoundReminder): PendingReminder => ({
+  ...reminder,
+  title: eventLabel(occ.event),
+  body: [formatRange(occ.start, occ.end, occ.event.isAllDay), occ.event.location].filter(Boolean).join(' · '),
+});
+
+function findReminders(events: Event[], calendarsById: Record<string, Calendar>, prefs: NotificationPrefs, now: Date): FoundReminder[] {
   if (!prefs.enabled) return [];
   const muted = new Set(prefs.mutedCalendarIds);
   const candidates = events.filter((e) => e.reminders.length > 0 && !muted.has(e.calendarId));
   const seen = new Set<string>();
-  const pending: PendingReminder[] = [];
+  const pending: FoundReminder[] = [];
   const horizonEnd = addDays(now, prefs.horizonDays);
   const focus = expandFocusWindows(prefs.focusWindows, addDays(now, -2), horizonEnd);
   // A reminder fires before its occurrence, so look past the horizon by the longest lead time (plus a day for all-day anchors).
@@ -90,8 +103,7 @@ export function planReminders(
       pending.push({
         key,
         date,
-        title: eventLabel(occ.event),
-        body: [formatRange(occ.start, occ.end, occ.event.isAllDay), occ.event.location].filter(Boolean).join(' · '),
+        occ,
         silent: !alarm && (!prefs.sound || state === 'quiet'),
         alarm,
       });
@@ -130,8 +142,9 @@ async function doReschedule(
   askPermission: boolean,
   askAlways: boolean,
 ): Promise<ScheduleResult> {
-  const planned = planReminders(events, calendarsById, prefs);
-  const pending = planned.slice(0, MAX_SCHEDULED);
+  // Hundreds can fall inside the horizon; only the ones that get queued need their text.
+  const planned = findReminders(events, calendarsById, prefs, new Date());
+  const pending = planned.slice(0, MAX_SCHEDULED).map(describeReminder);
   const empty = (status: NotificationStatus): ScheduleResult => ({ scheduled: 0, truncated: false, next: null, status });
   if (!notificationsSupported) return empty('unsupported');
   try {

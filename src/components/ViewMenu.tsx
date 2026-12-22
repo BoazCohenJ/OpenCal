@@ -43,6 +43,25 @@ export function ViewMenu({
   onChangeMode: (mode: ViewMode) => void;
   onManageCalendars: () => void;
 }) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title="View" inline>
+      <ViewMenuContent onClose={onClose} mode={mode} onChangeMode={onChangeMode} onManageCalendars={onManageCalendars} />
+    </Sheet>
+  );
+}
+
+/** Apart from the sheet, so none of this is worked out while the menu is closed. */
+function ViewMenuContent({
+  onClose,
+  mode,
+  onChangeMode,
+  onManageCalendars,
+}: {
+  onClose: () => void;
+  mode: ViewMode;
+  onChangeMode: (mode: ViewMode) => void;
+  onManageCalendars: () => void;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { calendars, visibleCalendarIds, toggleCalendarVisibility, saveCalendar, birthdays, showAllEvents, setShowAllEvents } =
@@ -62,7 +81,7 @@ export function ViewMenu({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="View" inline>
+    <>
       <View style={styles.views}>
         {VIEW_OPTIONS.map((o) => {
           const active = o.value === mode;
@@ -140,7 +159,7 @@ export function ViewMenu({
         <Text style={styles.manageText}>Manage calendars</Text>
         <Icon name="chevron-right" size={18} color={colors.textFaint} />
       </Pressable>
-    </Sheet>
+    </>
   );
 }
 

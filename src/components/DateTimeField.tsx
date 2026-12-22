@@ -106,7 +106,7 @@ export function TimePicker({ value, onChange }: { value: Date; onChange: (d: Dat
 }
 
 /** Tappable date (and optional time) pills that open bottom-sheet pickers. */
-export function DateTimeField({
+export const DateTimeField = React.memo(function DateTimeField({
   value,
   onChange,
   mode = 'datetime',
@@ -188,7 +188,7 @@ export function DateTimeField({
       </Sheet>
     </View>
   );
-}
+});
 
 /** Date button that can be cleared, used for optional filters. */
 export function OptionalDateButton({

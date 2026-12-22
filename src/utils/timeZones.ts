@@ -25,6 +25,8 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
 
 const QUARTER_HOUR = 15 * 60000;
 const DAY = 86400000;
+/** Days looked up together (see zoneOffset). */
+const BLOCK_DAYS = 16;
 
 /** Offset at an instant with no milliseconds, straight from Intl (slow). */
 function intlOffset(at: number, timeZone: string): number {
@@ -33,7 +35,10 @@ function intlOffset(at: number, timeZone: string): number {
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second')) - at;
 }
 
-/** Per zone: cached offsets keyed by UTC day (`d<n>`, null on a day the offset changes) or quarter hour (`q<n>`). */
+/**
+ * Per zone: cached offsets keyed by block of days (`b<n>`) or UTC day (`d<n>`), null where the offset
+ * changes inside; by quarter hour (`q<n>`); and at the midnight a block or day starts on (`m<n>`).
+ */
 const offsetCache = new Map<string, Map<string, number | null>>();
 
 function cached(cache: Map<string, number | null>, key: string, compute: () => number | null): number | null {
@@ -45,8 +50,9 @@ function cached(cache: Map<string, number | null>, key: string, compute: () => n
 
 /**
  * Offset of `timeZone` from UTC at `utcMs`, in ms. Throws for unknown zones. Intl is slow, so this
- * is cached: per UTC day when the day starts and ends on the same offset (zones change offset at
- * most once a day), otherwise per quarter hour (changes happen on quarter-hour boundaries).
+ * is cached: for 16 days at once when they start and end on the same offset (no zone changes its
+ * clocks and back within that), else per UTC day in the same way, else per quarter hour (changes
+ * happen on quarter-hour boundaries). Expanding a year of repeats takes some 25 lookups, not 700.
  */
 export function zoneOffset(utcMs: number, timeZone: string): number {
   let cache = offsetCache.get(timeZone);
@@ -54,10 +60,18 @@ export function zoneOffset(utcMs: number, timeZone: string): number {
     cache = new Map();
     offsetCache.set(timeZone, cache);
   }
+  const offsets = cache;
+  const midnight = (d: number) => cached(offsets, `m${d}`, () => intlOffset(d * DAY, timeZone));
   const day = Math.floor(utcMs / DAY);
-  const whole = cached(cache, `d${day}`, () => {
-    const start = intlOffset(day * DAY, timeZone);
-    return intlOffset((day + 1) * DAY, timeZone) === start ? start : null;
+  const block = Math.floor(day / BLOCK_DAYS);
+  const steady = cached(offsets, `b${block}`, () => {
+    const start = midnight(block * BLOCK_DAYS);
+    return midnight((block + 1) * BLOCK_DAYS) === start ? start : null;
+  });
+  if (steady !== null) return steady;
+  const whole = cached(offsets, `d${day}`, () => {
+    const start = midnight(day);
+    return midnight(day + 1) === start ? start : null;
   });
   if (whole !== null) return whole;
   const quarter = Math.floor(utcMs / QUARTER_HOUR);

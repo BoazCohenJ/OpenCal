@@ -1,10 +1,10 @@
-import { addDays, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EventPill } from '../components/EventPill';
 import { COMPACT_LANE_HEIGHT, COMPACT_MAX_SCALE, DESKTOP_LANE_HEIGHT, SpanBar } from '../components/SpanBar';
 import { getSetting, setSetting } from '../services/database';
-import { occurrencesByDay, type Occurrence } from '../services/occurrences';
+import { occurrencesByDay, sameOccurrences, type Occurrence } from '../services/occurrences';
 import { MONTH_ROW_HEIGHT_KEY } from '../services/settingKeys';
 import { createStyles, fonts } from '../theme';
 import { dayKey, formatFullDay, formatWeekdayShort, WEEK_STARTS_ON } from '../utils/dates';
@@ -26,12 +26,83 @@ function rememberRowHeight(height: number): void {
   knownRowHeight = height;
 }
 
+interface MonthDay {
+  date: Date;
+  key: string;
+  dayNum: string;
+  weekend: boolean;
+  inMonth: boolean;
+  a11yDate: string;
+}
+
+interface DayCellProps {
+  day: MonthDay;
+  isToday: boolean;
+  desktop: boolean;
+  /** Every timed event of the day, and how many of them fit. */
+  list: Occurrence[];
+  shown: number;
+  more: number;
+  /** Room left for the bars that run across the week. */
+  barsHeight: number;
+  onPressDay: (d: Date) => void;
+}
+
+/** One day. Memoized on what it shows, so an edit redraws the days it touches rather than all 42. */
+const DayCell = React.memo(
+  function DayCell({ day: d, isToday, desktop, list, shown, more, barsHeight, onPressDay }: DayCellProps) {
+    const styles = useStyles();
+    return (
+      <Pressable
+        onPress={() => onPressDay(d.date)}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, d.weekend && styles.cellWeekend, hovered && styles.cellHover, pressed && styles.cellPressed]}
+        accessibilityLabel={`${d.a11yDate}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
+      >
+        {/* A new view when today moves here: Android can draw a background added later with square corners. */}
+        <View key={isToday ? 'today' : 'day'} style={[styles.dayBadge, desktop && styles.dayBadgeDesktop, isToday && styles.dayBadgeToday]}>
+          <Text
+            maxFontSizeMultiplier={COMPACT_MAX_SCALE}
+            style={[styles.dayText, desktop && styles.dayTextDesktop, !d.inMonth && styles.dayTextOutside, isToday && styles.dayTextToday]}
+          >
+            {d.dayNum}
+          </Text>
+        </View>
+        {/* Events here are only a preview: a tap anywhere in the cell opens the day. */}
+        <View style={[styles.events, { marginTop: barsHeight }]} pointerEvents="none">
+          {list.slice(0, shown).map((o, i) => (
+            <EventPill key={i} occ={o} compact />
+          ))}
+          {more > 0 ? (
+            <Text numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.more, desktop && { fontSize: 11, lineHeight: 19 }]}>
+              +{more} more
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    );
+  },
+  (a, b) =>
+    a.day === b.day &&
+    a.isToday === b.isToday &&
+    a.desktop === b.desktop &&
+    a.shown === b.shown &&
+    a.more === b.more &&
+    a.barsHeight === b.barsHeight &&
+    a.onPressDay === b.onPressDay &&
+    sameOccurrences(a.list, b.list),
+);
+
+const NO_EVENTS: Occurrence[] = [];
+
 /** Memoized: the pages beside the current one keep their props while swiping, so they skip rendering. */
 export const MonthView = React.memo(function MonthView({
+  today,
   month,
   occurrences,
   onPressDay,
 }: {
+  /** Today's day key, so a page kept past midnight moves its marker. */
+  today: string;
   month: Date;
   occurrences: Occurrence[];
   onPressDay: (d: Date) => void;
@@ -46,10 +117,12 @@ export const MonthView = React.memo(function MonthView({
   const capacity = capacityFor(rowHeight);
   // Only the number of pill rows matters, so a measured height that fits as many rows renders nothing.
   const measured = (height: number) => {
+    // A page out of sight is laid out with no height.
+    if (height <= 0) return;
     rememberRowHeight(height);
     setRowHeight((prev) => (prev > 0 && capacityFor(prev) === capacityFor(height) ? prev : height));
   };
-  const days = useMemo(() => {
+  const days = useMemo<MonthDay[]>(() => {
     const start = startOfWeek(startOfMonth(month), { weekStartsOn: WEEK_STARTS_ON });
     return Array.from({ length: 42 }, (_, i) => {
       const date = addDays(start, i);
@@ -82,7 +155,6 @@ export const MonthView = React.memo(function MonthView({
     return { byDay: map, spanOccs: spans };
   }, [days, occurrences]);
 
-  const today = new Date();
   // Each week: its all-day and multi-day events as bars across their days (as many rows as fit, less
   // one when a day needs its "+N more" line), with the day cells leaving room underneath for the rest.
   const weeks = useMemo(
@@ -120,47 +192,32 @@ export const MonthView = React.memo(function MonthView({
       {weeks.map(({ week, shownLanes, segments, hidden }, wi) => (
         <View key={wi} style={styles.week} onLayout={wi === 0 ? (e) => measured(e.nativeEvent.layout.height) : undefined}>
           {week.map((d, col) => {
-            const list = byDay.get(d.key) ?? [];
+            const list = byDay.get(d.key) ?? NO_EVENTS;
             const room = capacity - shownLanes;
             const hiddenHere = hidden.filter((h) => col >= h.col && col < h.col + h.length).length;
             // When something doesn't fit, the last row becomes the "+N more" line. Hidden bars can only be counted.
             const overflow = hiddenHere > 0 || list.length > room;
             const shown = overflow ? Math.max(0, room - 1) : list.length;
             const more = overflow ? list.length - shown + hiddenHere : 0;
-            const isToday = isSameDay(d.date, today);
             return (
-              <Pressable
-                key={d.key}
-                onPress={() => onPressDay(d.date)}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.cell, d.weekend && styles.cellWeekend, hovered && styles.cellHover, pressed && styles.cellPressed]}
-                accessibilityLabel={`${d.a11yDate}, ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
-              >
-                <View style={[styles.dayBadge, desktop && styles.dayBadgeDesktop, isToday && styles.dayBadgeToday]}>
-                  <Text
-                    maxFontSizeMultiplier={COMPACT_MAX_SCALE}
-                    style={[styles.dayText, desktop && styles.dayTextDesktop, !d.inMonth && styles.dayTextOutside, isToday && styles.dayTextToday]}
-                  >
-                    {d.dayNum}
-                  </Text>
-                </View>
-                {/* Events here are only a preview: a tap anywhere in the cell opens the day. */}
-                <View style={[styles.events, { marginTop: shownLanes * LANE }]} pointerEvents="none">
-                  {list.slice(0, shown).map((o) => (
-                    <EventPill key={o.key} occ={o} compact />
-                  ))}
-                  {more > 0 ? (
-                    <Text numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.more, desktop && { fontSize: 11, lineHeight: 19 }]}>
-                      +{more} more
-                    </Text>
-                  ) : null}
-                </View>
-              </Pressable>
+              <DayCell
+                // By place, not date: a page that moves to another month fills in the same cells.
+                key={col}
+                day={d}
+                isToday={d.key === today}
+                desktop={desktop}
+                list={list}
+                shown={shown}
+                more={more}
+                barsHeight={shownLanes * LANE}
+                onPressDay={onPressDay}
+              />
             );
           })}
           <View style={[styles.spans, desktop && { top: CELL_HEAD_DESKTOP }]} pointerEvents="none">
-            {segments.map((seg) => (
+            {segments.map((seg, i) => (
               <SpanBar
-                key={`${seg.occ.key}@${seg.col}`}
+                key={i}
                 occ={seg.occ}
                 compact
                 fromPrev={seg.fromPrev}

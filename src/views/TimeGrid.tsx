@@ -17,6 +17,13 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 const hourLabel = (h: number) => (h === 0 ? '' : h === 12 ? '12 PM' : h < 12 ? `${h} AM` : `${h - 12} PM`);
 
+/**
+ * For the columns' `onLayout`: takes the measured width unless it's what the column already has, give
+ * or take rounding, or 0, which is what a page out of sight measures.
+ */
+export const measuredWidth = (measured: number) => (known: number): number =>
+  measured <= 0 || Math.abs(measured - known) < 1 ? known : measured;
+
 export const HourGutter = React.memo(function HourGutter() {
   const styles = useStyles();
   return (

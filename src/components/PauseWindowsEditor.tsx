@@ -10,7 +10,7 @@ import { Sheet } from './Sheet';
 import { Button } from './ui';
 
 /** List of date-range pauses with a range picker to add new ones. */
-export function PauseWindowsEditor({ value, onChange }: { value: PauseWindow[]; onChange: (v: PauseWindow[]) => void }) {
+export const PauseWindowsEditor = React.memo(function PauseWindowsEditor({ value, onChange }: { value: PauseWindow[]; onChange: (v: PauseWindow[]) => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -85,7 +85,7 @@ export function PauseWindowsEditor({ value, onChange }: { value: PauseWindow[]; 
       </Sheet>
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   container: { padding: 16, gap: 10 },

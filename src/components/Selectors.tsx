@@ -5,7 +5,7 @@ import { createStyles, radius, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { Chip, TextField } from './ui';
 
-export function CalendarSelector({
+export const CalendarSelector = React.memo(function CalendarSelector({
   calendars,
   value,
   onChange,
@@ -36,9 +36,9 @@ export function CalendarSelector({
       ))}
     </ScrollView>
   );
-}
+});
 
-export function TagEditor({
+export const TagEditor = React.memo(function TagEditor({
   value,
   onChange,
   suggestions = [],
@@ -90,7 +90,7 @@ export function TagEditor({
       ) : null}
     </View>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   wrapTight: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

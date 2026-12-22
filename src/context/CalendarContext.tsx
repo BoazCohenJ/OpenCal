@@ -457,7 +457,8 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
 
   const saveCalendar = useCallback((calendar: Calendar) => {
     db.saveCalendar(calendar);
-    setCalendars(db.loadCalendars());
+    const calendarsNow = db.loadCalendars();
+    setCalendars((prev) => keepUnchanged(prev, calendarsNow));
   }, []);
 
   const deleteCalendarWithPlan = useCallback(

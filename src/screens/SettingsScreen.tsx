@@ -14,6 +14,7 @@ import { getSyncConfig } from '../services/sync';
 import { APP_VERSION, updateInfo } from '../services/appInfo';
 import { createStyles, radius, spacing, useTheme, type ThemeMode } from '../theme';
 import { deviceTimeZone } from '../utils/dates';
+import { useStages } from '../utils/idle';
 import { addWidgetToHomeScreen, placedWidgetIds, widgetsSupported } from '../widgets/homeScreen';
 
 const WIDGETS: { name: string; label: string; icon: IconName }[] = [
@@ -44,6 +45,8 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   const styles = useStyles();
   const { colors } = useTheme();
   const showToast = useToast();
+  // The screen opens with what fits on it; the sections further down follow right after.
+  const stage = useStages(2);
   const [gridWidth, setGridWidth] = useState(0);
   // Four squares across: the grid's width minus its padding and the gaps between them.
   const tile = Math.max(0, Math.floor((gridWidth - WIDGET_GAP * (WIDGETS.length + 1)) / WIDGETS.length));
@@ -173,67 +176,75 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
         <Divider />
         <Row label="Import & export" left={<SettingIcon name="arrow-down" />} onPress={() => navigation.navigate('ImportExport')} />
       </Section>
-      <Section title="Appearance">
-        <View style={styles.segment}>
-          <Segmented<ThemeMode>
-            options={[
-              { value: 'system', label: 'System' },
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-            ]}
-            value={themeMode}
-            onChange={setThemeMode}
-          />
-        </View>
-      </Section>
-      {widgetsSupported ? (
-        <Section title="Home-screen widgets">
-          <View style={styles.widgetGrid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
-            {WIDGETS.map((w) => (
-              <PressableScale
-                key={w.name}
-                style={[styles.widgetTile, { width: tile, height: tile }]}
-                accessibilityRole="button"
-                accessibilityLabel={`Add ${w.label} widget`}
-                onPress={() => void addWidget(w.name)}
-              >
-                <Icon name={w.icon} size={28} color={colors.primary} />
-                <Text style={styles.widgetLabel}>{w.label}</Text>
-              </PressableScale>
-            ))}
-          </View>
-          {placed.map((w) => (
-            <React.Fragment key={`${w.name}-${w.id}`}>
-              <Divider />
-              <Row
-                label={`${w.label} widget${placed.filter((p) => p.name === w.name).length > 1 ? ` ${placed.filter((p) => p.name === w.name).indexOf(w) + 1}` : ''}`}
-                value="Settings"
-                onPress={() => navigation.navigate('WidgetSettings', { widgetName: w.name, widgetId: w.id })}
+      {stage >= 1 ? (
+        <>
+          <Section title="Appearance">
+            <View style={styles.segment}>
+              <Segmented<ThemeMode>
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+                value={themeMode}
+                onChange={setThemeMode}
               />
-            </React.Fragment>
-          ))}
-        </Section>
+            </View>
+          </Section>
+          {widgetsSupported ? (
+            <Section title="Home-screen widgets">
+              <View style={styles.widgetGrid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+                {WIDGETS.map((w) => (
+                  <PressableScale
+                    key={w.name}
+                    style={[styles.widgetTile, { width: tile, height: tile }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${w.label} widget`}
+                    onPress={() => void addWidget(w.name)}
+                  >
+                    <Icon name={w.icon} size={28} color={colors.primary} />
+                    <Text style={styles.widgetLabel}>{w.label}</Text>
+                  </PressableScale>
+                ))}
+              </View>
+              {placed.map((w) => (
+                <React.Fragment key={`${w.name}-${w.id}`}>
+                  <Divider />
+                  <Row
+                    label={`${w.label} widget${placed.filter((p) => p.name === w.name).length > 1 ? ` ${placed.filter((p) => p.name === w.name).indexOf(w) + 1}` : ''}`}
+                    value="Settings"
+                    onPress={() => navigation.navigate('WidgetSettings', { widgetName: w.name, widgetId: w.id })}
+                  />
+                </React.Fragment>
+              ))}
+            </Section>
+          ) : null}
+        </>
       ) : null}
-      <Section title="Reminders">
-        <Row
-          label="Notifications"
-          value={notificationSummary}
-          left={<SettingIcon name="bell" />}
-          onPress={() => navigation.navigate('Notifications')}
-        />
-      </Section>
-      <Section
-        title="About"
-        footer={
-          syncing
-            ? 'Your data is stored on this device and synced only with your own server.'
-            : 'Your data is stored on this device unless you connect your own server under Sync.'
-        }
-      >
-        <Row label="OpenCal" value={APP_VERSION} subtitle={updateInfo()} left={<Logo size={34} variant="tile" />} />
-        <Divider />
-        <Row label="Welcome tour" left={<SettingIcon name="sparkles" />} onPress={() => navigation.navigate('Onboarding')} />
-      </Section>
+      {stage >= 2 ? (
+        <>
+          <Section title="Reminders">
+            <Row
+              label="Notifications"
+              value={notificationSummary}
+              left={<SettingIcon name="bell" />}
+              onPress={() => navigation.navigate('Notifications')}
+            />
+          </Section>
+          <Section
+            title="About"
+            footer={
+              syncing
+                ? 'Your data is stored on this device and synced only with your own server.'
+                : 'Your data is stored on this device unless you connect your own server under Sync.'
+            }
+          >
+            <Row label="OpenCal" value={APP_VERSION} subtitle={updateInfo()} left={<Logo size={34} variant="tile" />} />
+            <Divider />
+            <Row label="Welcome tour" left={<SettingIcon name="sparkles" />} onPress={() => navigation.navigate('Onboarding')} />
+          </Section>
+        </>
+      ) : null}
     </ScrollView>
   );
 }

@@ -17,7 +17,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns';
-import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Activity, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,11 +38,12 @@ import { BIRTHDAYS_CALENDAR_ID, birthdayIdOf } from '../services/birthdays';
 import { foldKey, foldOccurrences, type FoldInfo } from '../services/fold';
 import { occurrenceDayKey } from '../services/eventTimes';
 import { buildNewEvent } from '../services/newEvent';
-import type { Occurrence } from '../services/occurrences';
+import { sameOccurrences, type Occurrence } from '../services/occurrences';
 import { confirmDeleteStamp, eventFromTemplate } from '../services/templates';
 import { createStyles, fonts, radius, shadow, spacing, useTheme } from '../theme';
 import { deepText } from '../utils/color';
 import { useDesktop } from '../utils/desktop';
+import { whenIdle } from '../utils/idle';
 import { dayKey, formatTime, nextRoundedHour, parseDayKey, parseTimestamp, relativeLabel, WEEK_STARTS_ON } from '../utils/dates';
 import { formatDuration } from '../utils/format';
 import { newId } from '../utils/id';
@@ -80,19 +81,26 @@ interface PageData {
   occurrences: Occurrence[];
 }
 
-/** Built pages by key, dropped when the occurrences they came from change. */
+/**
+ * Built pages by key, worked out again when the occurrences they came from change. A page that comes
+ * out the same is kept as it was, so its (memoized) view isn't drawn again after an edit elsewhere.
+ */
 function createPageCache() {
   let source: unknown = null;
   let map = new Map<string, PageData>();
+  let previous = new Map<string, PageData>();
   return {
     get(from: unknown, key: string, build: () => PageData): PageData {
       if (from !== source) {
         source = from;
+        previous = map;
         map = new Map();
       }
       let page = map.get(key);
       if (!page) {
         page = build();
+        const before = previous.get(key);
+        if (before && sameOccurrences(before.occurrences, page.occurrences)) page = before;
         map.set(key, page);
       }
       return page;
@@ -102,6 +110,70 @@ function createPageCache() {
     },
   };
 }
+
+/**
+ * Which of a view's few page components shows which page. A page keeps its component (and scroll
+ * position) while it's on screen or beside it; one that comes in takes over the component of a page
+ * that left, so moving on fills in a built page instead of building one and throwing another away.
+ */
+function assignSlots(before: ReadonlyMap<string, number> | undefined, keys: string[]): Map<string, number> {
+  const slots = new Map<string, number>();
+  for (const key of keys) {
+    const slot = before?.get(key);
+    if (slot !== undefined) slots.set(key, slot);
+  }
+  const used = new Set(slots.values());
+  // Components that are already there first, then new ones.
+  const free = [...new Set(before?.values() ?? [])].filter((slot) => !used.has(slot));
+  let next = 0;
+  for (const key of keys) {
+    if (slots.has(key)) continue;
+    let slot = free.shift();
+    if (slot === undefined) {
+      while (used.has(next)) next++;
+      slot = next;
+    }
+    used.add(slot);
+    slots.set(key, slot);
+  }
+  return slots;
+}
+
+/** The views drawn as pages. Schedule is one long list, so it isn't kept while another view shows. */
+type PagedMode = Exclude<ViewMode, 'schedule'>;
+const PAGED_MODES: PagedMode[] = ['month', 'week', 'day'];
+
+interface Page extends PageData {
+  /** Periods from the current one: 0 is the page on screen. */
+  offset: number;
+  /** Periods from the page the screen opened on, which is where it sits on the strip. */
+  position: number;
+  key: string;
+  slot: number;
+}
+
+/**
+ * One view's pages. Out of sight (another view is showing) it keeps what it last drew and ignores
+ * everything until `rest` changes, which happens once the calendar has been left alone for a moment.
+ */
+const ViewLayer = React.memo(
+  function ViewLayer({ view, pages, pan, width, renderPage }: {
+    view: PagedMode;
+    visible: boolean;
+    rest: unknown;
+    pages: Page[];
+    pan: Animated.Value;
+    width: number;
+    renderPage: (view: PagedMode, page: Page) => React.ReactNode;
+  }) {
+    return pages.map((page) => (
+      <CalendarPage key={page.slot} pan={pan} position={page.position} width={width} active={page.offset === 0}>
+        {renderPage(view, page)}
+      </CalendarPage>
+    ));
+  },
+  (before, after) => !after.visible && before.rest === after.rest,
+);
 
 /** Names a page, so the same day/week/month keeps its component (and scroll position) as it slides. */
 const pageKey = (mode: ViewMode, c: Date): string =>
@@ -136,6 +208,13 @@ function fromLink(params: { mode?: string; date?: string } | undefined): { mode?
   const date = params?.date ? parseDayKey(params.date) : undefined;
   return { mode, date: date && !Number.isNaN(date.getTime()) ? date : undefined };
 }
+
+const NO_PAGES: Page[] = [];
+/** How long the calendar has to be left alone before the other views are drawn out of sight. */
+const REST_MS = 500;
+
+/** A view that has just been switched to finishes fading in before the pages beside it are built. */
+const SETTLE_MS = 280;
 
 interface RepeatItem {
   event: Event;
@@ -207,11 +286,13 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       return next;
     });
   }, []);
-  const monthMode = mode === 'month';
+  const monthOccurrences = useCallback(
+    (start: Date, end: Date) => foldOccurrences(getOccurrences(start, end), calendarsById, { unfoldAll: showAllEvents }),
+    [getOccurrences, calendarsById, showAllEvents],
+  );
   const viewOccurrences = useCallback(
-    (start: Date, end: Date) =>
-      foldOccurrences(getOccurrences(start, end), calendarsById, { unfoldAll: showAllEvents, expanded: monthMode ? undefined : unfolded }),
-    [getOccurrences, calendarsById, showAllEvents, unfolded, monthMode],
+    (start: Date, end: Date) => foldOccurrences(getOccurrences(start, end), calendarsById, { unfoldAll: showAllEvents, expanded: unfolded }),
+    [getOccurrences, calendarsById, showAllEvents, unfolded],
   );
   // Bulk delete waiting on answers for its repeating events (one sheet per event).
   const [repeatQueue, setRepeatQueue] = useState<{ plain: Event[]; repeating: RepeatItem[]; choices: RepeatDeleteChoice[] } | null>(
@@ -236,38 +317,77 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   // The pages beside the current one wait until the active view is drawn and the JS thread is idle,
   // and mount inside a transition so taps (such as the View button) interrupt them instead of waiting.
   // Reset per view mode so switching views draws only the visible page first.
-  const [neighboursForMode, setNeighboursForMode] = useState<ViewMode | null>(null);
-  const neighboursReady = neighboursForMode === mode;
+  // One at a time: the next page, then the previous one.
+  const [neighbours, setNeighbours] = useState<Partial<Record<ViewMode, number>>>({});
+  const neighbourCount = neighbours[mode] ?? 0;
   useEffect(() => {
-    if (!paging || neighboursReady) return;
-    const markReady = () => startTransition(() => setNeighboursForMode(mode));
-    if (typeof requestIdleCallback !== 'function') {
-      const id = setTimeout(markReady, 250);
-      return () => clearTimeout(id);
-    }
-    const id = requestIdleCallback(markReady, { timeout: 600 });
-    return () => cancelIdleCallback(id);
-  }, [paging, neighboursReady, mode]);
+    if (!paging || neighbourCount === 2) return;
+    return whenIdle(() => startTransition(() => setNeighbours((n) => ({ ...n, [mode]: neighbourCount + 1 }))), neighbourCount ? 0 : SETTLE_MS, 600);
+  }, [paging, neighbourCount, mode]);
   const [pageOrigin] = useState(() => cursor);
   const [pan] = useState(() => new Animated.Value(0));
   // Activate the already mounted destination first; build the new offscreen neighbour afterward.
   const deferredCursor = useDeferredValue(cursor);
   // Retained pages keep the same dates and occurrence arrays; memoized month grids skip rendering.
-  const [pageCache] = useState(createPageCache);
-  const pages = useMemo(() => {
-    const cursors = paging && neighboursReady ? [-1, 0, 1].map((offset) => shiftCursor(mode, deferredCursor, offset)) : [cursor];
-    if (!cursors.some((c) => pageKey(mode, c) === pageKey(mode, cursor))) cursors.push(cursor);
-    const built = cursors.map((c) => {
-      const key = pageKey(mode, c);
-      const page = pageCache.get(viewOccurrences, `${mode}:${key}`, () => {
-        const r = rangeFor(mode, c);
-        return { cursor: c, range: r, occurrences: mode === 'schedule' ? [] : viewOccurrences(r.start, r.end) };
+  const [pageCaches] = useState(() => ({ month: createPageCache(), week: createPageCache(), day: createPageCache() }));
+  // The page components that are mounted, by view (see assignSlots). Written after each commit.
+  const [mountedSlots] = useState(() => new Map<PagedMode, ReadonlyMap<string, number>>());
+  /** The pages of `view` for `cursors`, the one on screen being `at`. */
+  const buildPages = useCallback(
+    (view: PagedMode, cursors: Date[], at: Date): Page[] => {
+      const getOccs = view === 'month' ? monthOccurrences : viewOccurrences;
+      const slots = assignSlots(mountedSlots.get(view), cursors.map((c) => pageKey(view, c)));
+      const cache = pageCaches[view];
+      const built = cursors.map((c) => {
+        const key = pageKey(view, c);
+        const page = cache.get(getOccs, key, () => {
+          const r = rangeFor(view, c);
+          return { cursor: c, range: r, occurrences: getOccs(r.start, r.end) };
+        });
+        return { offset: pagePosition(view, c, at), position: pagePosition(view, c, pageOrigin), key, slot: slots.get(key)!, ...page };
       });
-      return { offset: pagePosition(mode, c, cursor), position: pagePosition(mode, c, pageOrigin), key, ...page };
-    });
-    pageCache.keepOnly(built.map((p) => `${mode}:${p.key}`));
-    return built;
-  }, [pageCache, paging, neighboursReady, mode, cursor, deferredCursor, pageOrigin, viewOccurrences]);
+      cache.keepOnly(built.map((p) => p.key));
+      return built;
+    },
+    [pageCaches, mountedSlots, pageOrigin, monthOccurrences, viewOccurrences],
+  );
+  const pages = useMemo<Page[]>(() => {
+    if (mode === 'schedule') return [];
+    if (!paging || !neighbourCount) return buildPages(mode, [cursor], cursor);
+    const current = pageKey(mode, cursor);
+    const cursors = (neighbourCount === 1 ? [0, 1] : [0, 1, -1]).map((offset) => shiftCursor(mode, deferredCursor, offset));
+    // Jumped somewhere else: its page takes the place of the one that was on screen.
+    if (!cursors.some((c) => pageKey(mode, c) === current)) cursors[0] = cursor;
+    return buildPages(mode, cursors, cursor);
+  }, [buildPages, paging, neighbourCount, mode, cursor, deferredCursor]);
+  // The other views, drawn out of sight for the date on screen once the calendar has been left alone
+  // for a moment, so switching to one shows it instead of building it.
+  const [rest, setRest] = useState<{ mode: ViewMode; pages: Partial<Record<PagedMode, Page[]>> } | null>(null);
+  useEffect(() => {
+    if (!pageWidth) return;
+    return whenIdle(
+      () =>
+        startTransition(() => {
+          const others: Partial<Record<PagedMode, Page[]>> = {};
+          for (const view of PAGED_MODES) if (view !== mode) others[view] = buildPages(view, [cursor], cursor);
+          setNeighbours((n) => ({ [mode]: n[mode] }));
+          setRest({ mode, pages: others });
+        }),
+      REST_MS,
+    );
+  }, [pageWidth, mode, cursor, buildPages]);
+  // A view just switched away from isn't in `rest` yet; its layer stays mounted as it was.
+  const layers = PAGED_MODES.map((view) => ({ view, pages: view === mode ? pages : (rest?.pages[view] ?? NO_PAGES) }));
+  useLayoutEffect(() => {
+    if (mode !== 'schedule') mountedSlots.set(mode, new Map(pages.map((p) => [p.key, p.slot])));
+  }, [mountedSlots, mode, pages]);
+  useLayoutEffect(() => {
+    if (!rest) return;
+    for (const view of PAGED_MODES) {
+      const kept = rest.pages[view];
+      if (kept && view !== rest.mode) mountedSlots.set(view, new Map(kept.map((p) => [p.key, p.slot])));
+    }
+  }, [mountedSlots, rest]);
   const currentKey = `${mode}:${pageKey(mode, cursor)}`;
   const position = pagePosition(mode, cursor, pageOrigin);
   const sliding = useRef(false);
@@ -283,22 +403,19 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   const recordScrollY = useCallback((y: number) => {
     scrollY.current = y;
   }, []);
-  // Handles of the mounted Day/Week pages by page key (a stable map, mutated from callback refs).
+  // Handles of the mounted Day/Week pages by page component (a stable map, mutated from callback refs).
   const [pageHandles] = useState(() => new Map<string, TimeGridHandle>());
-  // Stable callback ref per page key so memoized DayView/WeekView skip re-rendering on swipe peeks.
+  // A stable callback ref per component, so memoized DayView/WeekView skip re-rendering on swipe peeks.
   const [pageRefCallbacks] = useState(() => new Map<string, (handle: TimeGridHandle | null) => void>());
   const refForPage = useCallback(
-    (key: string) => {
-      let cb = pageRefCallbacks.get(key);
+    (id: string) => {
+      let cb = pageRefCallbacks.get(id);
       if (!cb) {
         cb = (handle: TimeGridHandle | null) => {
-          if (handle) pageHandles.set(key, handle);
-          else {
-            pageHandles.delete(key);
-            pageRefCallbacks.delete(key);
-          }
+          if (handle) pageHandles.set(id, handle);
+          else pageHandles.delete(id);
         };
-        pageRefCallbacks.set(key, cb);
+        pageRefCallbacks.set(id, cb);
       }
       return cb;
     },
@@ -360,7 +477,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   const onBack = useRef<() => boolean>(() => false);
   useLayoutEffect(() => {
     onBack.current = () => {
-      for (const page of pages) if (page.offset === 0 && pageHandles.get(page.key)?.endSelection()) return true;
+      for (const page of pages) if (page.offset === 0 && pageHandles.get(`${mode}:${page.slot}`)?.endSelection()) return true;
       // Only a pill on the page on screen; one left on another page is already hidden.
       if (draft?.page === `${mode}:${dayKey(cursor)}`) {
         setDraft(null);
@@ -392,7 +509,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   const syncNeighbours = () => {
     const y = scrollY.current;
     if (y === null) return;
-    for (const p of pages) if (p.offset !== 0) pageHandles.get(p.key)?.scrollToY(y);
+    for (const p of pages) if (p.offset !== 0) pageHandles.get(`${mode}:${p.slot}`)?.scrollToY(y);
   };
   /** One period back or forward: slides the neighbouring page in, then makes it the current one. */
   const step = (dir: 1 | -1) => {
@@ -666,6 +783,13 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     [activeDraft, draftColor, desktop, openDraftEditor],
   );
 
+  // Read when a move or delete is carried out. As a dependency it would give every page new handlers,
+  // and so a redraw, after each edit.
+  const latestEvents = useRef(events);
+  useLayoutEffect(() => {
+    latestEvents.current = events;
+  }, [events]);
+
   /**
    * Saves moves staged in selection mode (on Done, or when leaving the page). A one-off event just
    * moves. A moved occurrence of a repeating event is split off: the series skips that day and a
@@ -674,7 +798,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
    */
   const commitMoves = useCallback(
     (moves: PendingMove[]) => {
-      const byId = new Map(events.map((e) => [e.id, e]));
+      const byId = new Map(latestEvents.current.map((e) => [e.id, e]));
       const originals = new Map<string, Event>();
       const changed = new Map<string, Event>();
       const created: Event[] = [];
@@ -706,7 +830,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         },
       });
     },
-    [events, saveEvents, deleteEvents, showToast],
+    [saveEvents, deleteEvents, showToast],
   );
 
   /**
@@ -760,7 +884,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       const plain: Event[] = [];
       const repeating: RepeatItem[] = [];
       for (const p of picked) {
-        const event = events.find((e) => e.id === p.eventId);
+        const event = latestEvents.current.find((e) => e.id === p.eventId);
         if (!event) continue;
         if (event.recurrenceRule) repeating.push({ event, day: parseDayKey(occurrenceDayKey(event, p.occurrenceStart)) });
         else plain.push(event);
@@ -768,7 +892,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       if (repeating.length) setRepeatQueue({ plain, repeating, choices: [] });
       else applyDeletion(plain, [], []);
     },
-    [events, applyDeletion],
+    [applyDeletion],
   );
 
   const answerRepeat = (choice: RepeatDeleteChoice) => {
@@ -831,17 +955,20 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         ? `${format(range.start, 'MMM d')} – ${format(weekEnd, range.start.getMonth() === weekEnd.getMonth() ? 'd, yyyy' : 'MMM d, yyyy')}`
         : format(shown, 'MMMM yyyy');
 
-  const renderPage = (page: (typeof pages)[number]) => {
+  const todayKey = dayKey(now);
+  const renderPage = (view: PagedMode, page: Page) => {
     const active = page.offset === 0;
-    const setRef = refForPage(page.key);
+    const setRef = refForPage(`${view}:${page.slot}`);
     const onScrollY = active ? recordScrollY : undefined;
-    if (mode === 'month') {
-      return <MonthView month={page.cursor} occurrences={page.occurrences} onPressDay={openDay} />;
+    if (view === 'month') {
+      return <MonthView today={todayKey} month={page.cursor} occurrences={page.occurrences} onPressDay={openDay} />;
     }
-    if (mode === 'week') {
+    if (view === 'week') {
       return (
         <WeekView
           ref={setRef}
+          today={todayKey}
+          pageWidth={pageWidth}
           active={active}
           onScrollY={onScrollY}
           weekStart={page.range.start}
@@ -850,7 +977,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           onPressSlot={pressSlot}
           onPressDay={openDay}
           onToggleFold={toggleFold}
-          draft={active ? draftProps : null}
+          draft={active && view === mode ? draftProps : null}
           onCommitMoves={commitMoves}
           onDeleteEvents={removeEvents}
           onSelectionModeChange={active ? setSelectionActive : undefined}
@@ -860,6 +987,8 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     return (
       <DayView
         ref={setRef}
+        today={todayKey}
+        pageWidth={pageWidth}
         active={active}
         onScrollY={onScrollY}
         date={page.cursor}
@@ -867,7 +996,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         onPressEvent={openEvent}
         onPressSlot={pressSlot}
         onToggleFold={toggleFold}
-        draft={active ? draftProps : null}
+        draft={active && view === mode ? draftProps : null}
         onCommitMoves={commitMoves}
         onDeleteEvents={removeEvents}
         onSelectionModeChange={active ? setSelectionActive : undefined}
@@ -999,18 +1128,17 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       )}
 
       <Animated.View style={[styles.body, desktop && styles.bodyDesktop, bodyMotion]} {...swipeResponder.panHandlers}>
-        {mode === 'schedule' ? (
-          <ScheduleView start={cursor} getOccurrences={viewOccurrences} onPressEvent={openEvent} onPressDay={openDay} onToggleFold={toggleFold} />
-        ) : (
-          <View style={styles.flex} onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
-            {/* The same tree before and after the width is known, so the first page isn't mounted twice. */}
-            {pages.map((page) => (
-              <CalendarPage key={`${mode}:${page.key}`} pan={pan} position={page.position} width={pageWidth} active={page.offset === 0}>
-                {renderPage(page)}
-              </CalendarPage>
-            ))}
-          </View>
-        )}
+        <View style={styles.flex} onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
+          {/* The same tree before and after the width is known, so the first page isn't mounted twice. */}
+          {layers.map((layer) => (
+            <Activity key={layer.view} mode={layer.view === mode ? 'visible' : 'hidden'}>
+              <ViewLayer view={layer.view} visible={layer.view === mode} rest={rest} pages={layer.pages} pan={pan} width={pageWidth} renderPage={renderPage} />
+            </Activity>
+          ))}
+          {mode === 'schedule' ? (
+            <ScheduleView start={cursor} getOccurrences={viewOccurrences} onPressEvent={openEvent} onPressDay={openDay} onToggleFold={toggleFold} />
+          ) : null}
+        </View>
       </Animated.View>
 
       {activeDraft && !desktop ? (

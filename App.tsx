@@ -21,27 +21,7 @@ import { UpdateWatcher } from './src/components/UpdateWatcher';
 import { CalendarProvider, useCalendarContext } from './src/context/CalendarContext';
 import type { RootStackParamList } from './src/navigation/types';
 import { deliverFile, isFileLink } from './src/services/incomingFiles';
-import { BirthdayEditScreen } from './src/screens/BirthdayEditScreen';
-import { BirthdaysScreen } from './src/screens/BirthdaysScreen';
-import { ColorRulesScreen } from './src/screens/ColorRulesScreen';
-import { CalendarDeleteScreen } from './src/screens/CalendarDeleteScreen';
-import { CalendarEditScreen } from './src/screens/CalendarEditScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
-import { CalendarsScreen } from './src/screens/CalendarsScreen';
-import { EventEditScreen } from './src/screens/EventEditScreen';
-import { ImportExportScreen } from './src/screens/ImportExportScreen';
-import { InboxScreen } from './src/screens/InboxScreen';
-import { HiddenEventsListScreen } from './src/screens/HiddenEventsListScreen';
-import { FocusEditScreen } from './src/screens/FocusEditScreen';
-import { NotificationsScreen } from './src/screens/NotificationsScreen';
-import { OnboardingScreen } from './src/screens/OnboardingScreen';
-import { QuickAddScreen } from './src/screens/QuickAddScreen';
-import { SettingsScreen } from './src/screens/SettingsScreen';
-import { StampScreen } from './src/screens/StampScreen';
-import { WidgetSettingsScreen } from './src/screens/WidgetSettingsScreen';
-import { SyncScreen } from './src/screens/SyncScreen';
-import { TemplateEditScreen } from './src/screens/TemplateEditScreen';
-import { TemplatesScreen } from './src/screens/TemplatesScreen';
 import { createStyles, fonts, ThemeProvider, useTheme } from './src/theme';
 import { useDesktop } from './src/utils/desktop';
 import { WidgetWatcher } from './src/widgets/WidgetWatcher';
@@ -138,27 +118,65 @@ function narrow<P extends object>(Screen: React.ComponentType<P>): React.Compone
   return Narrow;
 }
 
-const narrowed = {
-  SettingsScreen: dialog(narrow(SettingsScreen)),
-  NotificationsScreen: dialog(narrow(NotificationsScreen)),
-  CalendarsScreen: dialog(narrow(CalendarsScreen)),
-  CalendarEditScreen: dialog(narrow(CalendarEditScreen)),
-  CalendarDeleteScreen: dialog(narrow(CalendarDeleteScreen)),
-  TemplatesScreen: dialog(narrow(TemplatesScreen)),
-  TemplateEditScreen: dialog(narrow(TemplateEditScreen)),
-  HiddenEventsListScreen: dialog(narrow(HiddenEventsListScreen)),
-  BirthdaysScreen: dialog(narrow(BirthdaysScreen)),
-  ColorRulesScreen: dialog(narrow(ColorRulesScreen)),
-  ImportExportScreen: dialog(narrow(ImportExportScreen)),
-  SyncScreen: dialog(narrow(SyncScreen)),
-  InboxScreen: dialog(narrow(InboxScreen)),
-  EventEditScreen: dialog(narrow(EventEditScreen)),
-  QuickAddScreen: dialog(narrow(QuickAddScreen)),
-  FocusEditScreen: dialog(narrow(FocusEditScreen)),
-  StampScreen: dialog(narrow(StampScreen)),
-  WidgetSettingsScreen: dialog(narrow(WidgetSettingsScreen)),
-  BirthdayEditScreen: dialog(narrow(BirthdayEditScreen)),
+/**
+ * A screen whose code runs when it's first opened (or in the quiet moments after launch, see
+ * preloadScreens) instead of before the calendar can be drawn.
+ */
+function lazyScreen(load: () => React.ComponentType<any>): () => React.ComponentType<any> {
+  let screen: React.ComponentType<any> | undefined;
+  return () => (screen ??= load());
+}
+
+/* eslint-disable @typescript-eslint/no-require-imports -- import() would make opening a screen asynchronous */
+const lazy = {
+  SettingsScreen: lazyScreen(() => dialog(narrow((require('./src/screens/SettingsScreen') as typeof import('./src/screens/SettingsScreen')).SettingsScreen))),
+  NotificationsScreen: lazyScreen(() => dialog(narrow((require('./src/screens/NotificationsScreen') as typeof import('./src/screens/NotificationsScreen')).NotificationsScreen))),
+  CalendarsScreen: lazyScreen(() => dialog(narrow((require('./src/screens/CalendarsScreen') as typeof import('./src/screens/CalendarsScreen')).CalendarsScreen))),
+  CalendarEditScreen: lazyScreen(() => dialog(narrow((require('./src/screens/CalendarEditScreen') as typeof import('./src/screens/CalendarEditScreen')).CalendarEditScreen))),
+  CalendarDeleteScreen: lazyScreen(() => dialog(narrow((require('./src/screens/CalendarDeleteScreen') as typeof import('./src/screens/CalendarDeleteScreen')).CalendarDeleteScreen))),
+  TemplatesScreen: lazyScreen(() => dialog(narrow((require('./src/screens/TemplatesScreen') as typeof import('./src/screens/TemplatesScreen')).TemplatesScreen))),
+  TemplateEditScreen: lazyScreen(() => dialog(narrow((require('./src/screens/TemplateEditScreen') as typeof import('./src/screens/TemplateEditScreen')).TemplateEditScreen))),
+  HiddenEventsListScreen: lazyScreen(() => dialog(narrow((require('./src/screens/HiddenEventsListScreen') as typeof import('./src/screens/HiddenEventsListScreen')).HiddenEventsListScreen))),
+  BirthdaysScreen: lazyScreen(() => dialog(narrow((require('./src/screens/BirthdaysScreen') as typeof import('./src/screens/BirthdaysScreen')).BirthdaysScreen))),
+  ColorRulesScreen: lazyScreen(() => dialog(narrow((require('./src/screens/ColorRulesScreen') as typeof import('./src/screens/ColorRulesScreen')).ColorRulesScreen))),
+  ImportExportScreen: lazyScreen(() => dialog(narrow((require('./src/screens/ImportExportScreen') as typeof import('./src/screens/ImportExportScreen')).ImportExportScreen))),
+  SyncScreen: lazyScreen(() => dialog(narrow((require('./src/screens/SyncScreen') as typeof import('./src/screens/SyncScreen')).SyncScreen))),
+  InboxScreen: lazyScreen(() => dialog(narrow((require('./src/screens/InboxScreen') as typeof import('./src/screens/InboxScreen')).InboxScreen))),
+  EventEditScreen: lazyScreen(() => dialog(narrow((require('./src/screens/EventEditScreen') as typeof import('./src/screens/EventEditScreen')).EventEditScreen))),
+  QuickAddScreen: lazyScreen(() => dialog(narrow((require('./src/screens/QuickAddScreen') as typeof import('./src/screens/QuickAddScreen')).QuickAddScreen))),
+  FocusEditScreen: lazyScreen(() => dialog(narrow((require('./src/screens/FocusEditScreen') as typeof import('./src/screens/FocusEditScreen')).FocusEditScreen))),
+  StampScreen: lazyScreen(() => dialog(narrow((require('./src/screens/StampScreen') as typeof import('./src/screens/StampScreen')).StampScreen))),
+  WidgetSettingsScreen: lazyScreen(() => dialog(narrow((require('./src/screens/WidgetSettingsScreen') as typeof import('./src/screens/WidgetSettingsScreen')).WidgetSettingsScreen))),
+  BirthdayEditScreen: lazyScreen(() => dialog(narrow((require('./src/screens/BirthdayEditScreen') as typeof import('./src/screens/BirthdayEditScreen')).BirthdayEditScreen))),
+  OnboardingScreen: lazyScreen(() => (require('./src/screens/OnboardingScreen') as typeof import('./src/screens/OnboardingScreen')).OnboardingScreen),
 };
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+/** Most likely to be opened first. The tour is left out: it's shown once, and then right at launch. */
+const PRELOAD: (() => unknown)[] = [
+  lazy.EventEditScreen,
+  lazy.QuickAddScreen,
+  lazy.SettingsScreen,
+  ...Object.values(lazy).filter((load) => load !== lazy.OnboardingScreen),
+];
+
+/** Loads the other screens one at a time while the app is idle, so opening one doesn't wait for its code. */
+function preloadScreens(): () => void {
+  const queue = [...PRELOAD];
+  let idle: number | undefined;
+  const next = () => {
+    queue.shift()?.();
+    if (queue.length) wait();
+  };
+  const wait = () => {
+    idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(next) : undefined;
+  };
+  const timer = setTimeout(wait, 1500);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== undefined) cancelIdleCallback(idle);
+  };
+}
 
 /** Width of the centred column non-calendar screens use on web (see `narrow`). */
 const WEB_COLUMN = 720;
@@ -193,6 +211,7 @@ function RootNavigator() {
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync().catch(() => undefined);
   }, [loading]);
+  useEffect(() => (loading ? undefined : preloadScreens()), [loading]);
   if (loading) {
     // Same logo, size and paper colour as the native splash, so any handoff is seamless.
     return (
@@ -228,33 +247,33 @@ function RootNavigator() {
       <Stack.Screen name="Calendar" component={CalendarScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="Onboarding"
-        component={OnboardingScreen}
+        getComponent={lazy.OnboardingScreen}
         options={{ headerShown: false, gestureEnabled: false, animation: 'fade', animationDuration: 200 }}
       />
       <Stack.Group screenOptions={desktop ? dialogOptions : {}}>
-        <Stack.Screen name="Settings" component={narrowed.SettingsScreen} options={{ title: 'Settings' }} />
-        <Stack.Screen name="Notifications" component={narrowed.NotificationsScreen} options={{ title: 'Notifications' }} />
-        <Stack.Screen name="Calendars" component={narrowed.CalendarsScreen} options={{ title: 'Calendars' }} />
-        <Stack.Screen name="CalendarEdit" component={narrowed.CalendarEditScreen} options={{ title: 'Calendar' }} />
-        <Stack.Screen name="CalendarDelete" component={narrowed.CalendarDeleteScreen} options={{ title: 'Delete calendar' }} />
-        <Stack.Screen name="Templates" component={narrowed.TemplatesScreen} options={{ title: 'Stamps' }} />
-        <Stack.Screen name="TemplateEdit" component={narrowed.TemplateEditScreen} options={{ title: 'Stamp' }} />
-        <Stack.Screen name="HiddenEvents" component={narrowed.HiddenEventsListScreen} options={{ title: 'Event List' }} />
-        <Stack.Screen name="Birthdays" component={narrowed.BirthdaysScreen} options={{ title: 'Birthdays' }} />
-        <Stack.Screen name="ColorRules" component={narrowed.ColorRulesScreen} options={{ title: 'Color rules' }} />
-        <Stack.Screen name="ImportExport" component={narrowed.ImportExportScreen} options={{ title: 'Import & Export' }} />
-        <Stack.Screen name="Sync" component={narrowed.SyncScreen} options={{ title: 'Sync' }} />
-        <Stack.Screen name="Inbox" component={narrowed.InboxScreen} options={{ title: 'Assistant changes' }} />
+        <Stack.Screen name="Settings" getComponent={lazy.SettingsScreen} options={{ title: 'Settings' }} />
+        <Stack.Screen name="Notifications" getComponent={lazy.NotificationsScreen} options={{ title: 'Notifications' }} />
+        <Stack.Screen name="Calendars" getComponent={lazy.CalendarsScreen} options={{ title: 'Calendars' }} />
+        <Stack.Screen name="CalendarEdit" getComponent={lazy.CalendarEditScreen} options={{ title: 'Calendar' }} />
+        <Stack.Screen name="CalendarDelete" getComponent={lazy.CalendarDeleteScreen} options={{ title: 'Delete calendar' }} />
+        <Stack.Screen name="Templates" getComponent={lazy.TemplatesScreen} options={{ title: 'Stamps' }} />
+        <Stack.Screen name="TemplateEdit" getComponent={lazy.TemplateEditScreen} options={{ title: 'Stamp' }} />
+        <Stack.Screen name="HiddenEvents" getComponent={lazy.HiddenEventsListScreen} options={{ title: 'Event List' }} />
+        <Stack.Screen name="Birthdays" getComponent={lazy.BirthdaysScreen} options={{ title: 'Birthdays' }} />
+        <Stack.Screen name="ColorRules" getComponent={lazy.ColorRulesScreen} options={{ title: 'Color rules' }} />
+        <Stack.Screen name="ImportExport" getComponent={lazy.ImportExportScreen} options={{ title: 'Import & Export' }} />
+        <Stack.Screen name="Sync" getComponent={lazy.SyncScreen} options={{ title: 'Sync' }} />
+        <Stack.Screen name="Inbox" getComponent={lazy.InboxScreen} options={{ title: 'Assistant changes' }} />
       </Stack.Group>
       <Stack.Group
         screenOptions={desktop ? { ...dialogOptions, animationDuration: 140 } : { presentation: 'modal', animation: 'slide_from_bottom' }}
       >
-        <Stack.Screen name="EventEdit" component={narrowed.EventEditScreen} options={{ title: 'Event' }} />
-        <Stack.Screen name="QuickAdd" component={narrowed.QuickAddScreen} options={{ title: 'Quick Add' }} />
-        <Stack.Screen name="FocusEdit" component={narrowed.FocusEditScreen} options={{ title: 'Quiet time' }} />
-        <Stack.Screen name="Stamp" component={narrowed.StampScreen} options={{ title: 'Add from Stamp' }} />
-        <Stack.Screen name="BirthdayEdit" component={narrowed.BirthdayEditScreen} options={{ title: 'Birthday' }} />
-        <Stack.Screen name="WidgetSettings" component={narrowed.WidgetSettingsScreen} options={{ title: 'Widget settings' }} />
+        <Stack.Screen name="EventEdit" getComponent={lazy.EventEditScreen} options={{ title: 'Event' }} />
+        <Stack.Screen name="QuickAdd" getComponent={lazy.QuickAddScreen} options={{ title: 'Quick Add' }} />
+        <Stack.Screen name="FocusEdit" getComponent={lazy.FocusEditScreen} options={{ title: 'Quiet time' }} />
+        <Stack.Screen name="Stamp" getComponent={lazy.StampScreen} options={{ title: 'Add from Stamp' }} />
+        <Stack.Screen name="BirthdayEdit" getComponent={lazy.BirthdayEditScreen} options={{ title: 'Birthday' }} />
+        <Stack.Screen name="WidgetSettings" getComponent={lazy.WidgetSettingsScreen} options={{ title: 'Widget settings' }} />
       </Stack.Group>
     </Stack.Navigator>
   );

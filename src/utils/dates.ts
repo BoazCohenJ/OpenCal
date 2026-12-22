@@ -22,11 +22,38 @@ export const parseDayKey = (key: string): Date => {
 export const toFloatingISO = (d: Date): string =>
   `${dayKey(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 
+/** The number written in `s[from, to)`, or -1 if that isn't all digits. */
+function digits(s: string, from: number, to: number): number {
+  let n = 0;
+  for (let i = from; i < to; i++) {
+    const c = s.charCodeAt(i) - 48;
+    if (c < 0 || c > 9) return -1;
+    n = n * 10 + c;
+  }
+  return n;
+}
+
 /**
  * Parses a stored event timestamp. Zone-less ones (toFloatingISO) are read as local time by hand
  * rather than trusting each JS engine's `Date` parsing of them; anything else goes to `new Date`.
  */
 export function parseTimestamp(s: string): Date {
+  // The two forms the app itself writes, `yyyy-MM-ddTHH:mm:ss.SSS` with or without a Z, read by
+  // position: every event's times are parsed at launch, and the pattern below costs far more.
+  const utc = s.length === 24 && s.charCodeAt(23) === 90;
+  if ((utc || s.length === 23) && s.charCodeAt(4) === 45 && s.charCodeAt(7) === 45 && s.charCodeAt(10) === 84 && s.charCodeAt(13) === 58 && s.charCodeAt(16) === 58 && s.charCodeAt(19) === 46) {
+    const y = digits(s, 0, 4);
+    const mo = digits(s, 5, 7);
+    const d = digits(s, 8, 10);
+    const h = digits(s, 11, 13);
+    const mi = digits(s, 14, 16);
+    const sec = digits(s, 17, 19);
+    const ms = digits(s, 20, 23);
+    // Anything out of range goes the long way, so odd values read exactly as they always have.
+    if (y >= 100 && mo >= 1 && mo <= 12 && d >= 1 && d <= (mo === 2 ? 28 : 30) && h <= 23 && mi <= 59 && sec <= 59 && h >= 0 && mi >= 0 && sec >= 0 && ms >= 0) {
+      return utc ? new Date(Date.UTC(y, mo - 1, d, h, mi, sec, ms)) : new Date(y, mo - 1, d, h, mi, sec, ms);
+    }
+  }
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(s.trim());
   if (!m) return new Date(s);
   const [y, mo, d, h, mi] = m.slice(1, 6).map(Number) as [number, number, number, number, number];

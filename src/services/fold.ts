@@ -1,7 +1,7 @@
 import type { Calendar, CalendarFold } from '../models/Calendar';
 import type { Event } from '../models/Event';
 import { dayKey, isMultiDay } from '../utils/dates';
-import type { Occurrence } from './occurrences';
+import { sameOccurrences, type Occurrence } from './occurrences';
 
 /**
  * Folding: a calendar's back-to-back events on one day (lessons, meetings) drawn as one block named
@@ -57,6 +57,12 @@ export function breaksThrough(event: Event, fold: CalendarFold): boolean {
 const foldable = (o: Occurrence): boolean => !o.event.isAllDay && !isMultiDay(o.start, o.end);
 
 /**
+ * The block (and the events drawn on it) last made for a run, by the run's first occurrence. Given
+ * again while the run is unchanged, so a folded page that didn't change isn't drawn again either.
+ */
+const madeBlocks = new WeakMap<Occurrence, { calendar: Calendar; expanded: boolean; run: Occurrence[]; items: FoldedOccurrence[] }>();
+
+/**
  * Replaces runs of back-to-back events in folded calendars with one block each. A run needs at least
  * two events; gaps up to the calendar's `maxGapMinutes` keep it going. The result stays sorted by
  * start (longest first on ties), with each block just before the events drawn on it.
@@ -103,6 +109,12 @@ export function foldOccurrences(
     }
     for (const run of runs) {
       if (run.length < 2) continue;
+      for (const o of run) removed.add(o.key);
+      const made = madeBlocks.get(run[0]!);
+      if (made && made.calendar === calendar && made.expanded === expanded && sameOccurrences(made.run, run)) {
+        replaced.set(run[0]!.key, made.items);
+        continue;
+      }
       const start = run[0]!.start;
       const end = new Date(Math.max(...run.map((o) => o.end.getTime())));
       const exceptions = expanded ? run : run.filter((o) => breaksThrough(o.event, fold));
@@ -124,9 +136,10 @@ export function foldOccurrences(
         },
         fold: { calendarId: calendar.id, day, members: run, shown: expanded ? run.length : exceptions.length, expanded },
       };
-      for (const o of run) removed.add(o.key);
       // The block goes where its first event was; the events drawn on it follow.
-      replaced.set(run[0]!.key, [block, ...exceptions.map((o) => ({ ...o, inFold: expanded ? ('expanded' as const) : ('folded' as const) }))]);
+      const items = [block, ...exceptions.map((o) => ({ ...o, inFold: expanded ? ('expanded' as const) : ('folded' as const) }))];
+      madeBlocks.set(run[0]!, { calendar, expanded, run, items });
+      replaced.set(run[0]!.key, items);
     }
   }
   if (!removed.size) return occurrences;

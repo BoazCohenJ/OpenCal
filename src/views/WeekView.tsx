@@ -12,13 +12,46 @@ import { eventLabel } from '../utils/format';
 import { DraftBlock, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
 import { layoutSpans, layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress } from './layout';
-import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useEventSelection, type PendingMove, type SelectedOccurrence } from './selection';
-import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, NowLine, type TimeGridHandle } from './TimeGrid';
+import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
+import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
 const MAX_SPAN_LANES = 4;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
+/** One event in a day column. Memoized, so an edit or a swipe draws only the blocks that changed. */
+const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width, selected, selectionMode, handlers, offset }: BlockProps) {
+  const styles = useStyles();
+  const fg = readableOn(occ.color);
+  const tall = height > 40;
+  return (
+    <SelectableBlock
+      style={[styles.block, { top, height: height - 1, left, width, backgroundColor: occ.color, borderLeftColor: occ.color }]}
+      selectedStyle={[styles.blockSelected, { borderColor: fg }]}
+      selected={selected}
+      selectionMode={selectionMode}
+      drag={handlers.drag}
+      offset={offset}
+      onOpen={() => handlers.open(occ)}
+      onToggle={() => handlers.toggle(occ)}
+      onLongPress={() => handlers.select(occ)}
+      accessibilityLabel={occ.event.title}
+    >
+      {selectionMode ? (
+        <View style={styles.checkboxCorner}>
+          <SelectionCheckbox color={occ.color} checked={selected} size={13} />
+        </View>
+      ) : null}
+      {tall && eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
+      <Text numberOfLines={tall ? 3 : 1} style={[styles.blockText, { color: fg }]}>
+        {eventLabel(occ.event)}
+      </Text>
+    </SelectableBlock>
+  );
+});
+
 export const WeekView = React.memo(function WeekView({
+  today,
+  pageWidth,
   weekStart,
   occurrences,
   onPressEvent,
@@ -33,6 +66,10 @@ export const WeekView = React.memo(function WeekView({
   onScrollY,
   ref,
 }: {
+  /** Today's day key, so a page kept past midnight moves its marker. */
+  today: string;
+  /** Width of the page, 0 until it's known. */
+  pageWidth: number;
   weekStart: Date;
   occurrences: Occurrence[];
   onPressEvent: (o: Occurrence) => void;
@@ -53,9 +90,9 @@ export const WeekView = React.memo(function WeekView({
   ref?: React.Ref<TimeGridHandle>;
 }) {
   const styles = useStyles();
-  const [width, setWidth] = useState(0);
+  // Known from the page's width before the first layout, so the events are there in the first frame.
+  const [width, setWidth] = useState(() => Math.max(0, pageWidth - GUTTER_WIDTH));
   const scrollRef = useRef<ScrollView>(null);
-  const today = new Date();
   const colWidth = width / 7;
   // Checked events drag sideways a whole column (day) at a time.
   const {
@@ -74,6 +111,7 @@ export const WeekView = React.memo(function WeekView({
     offset,
     scrollEnabled,
   } = useEventSelection({ resetKey: `${dayKey(weekStart)}:${active}`, columnWidth: colWidth, occurrences, onCommitMoves, onSelectionModeChange });
+  const handlers = useBlockHandlers({ open: onPressEvent, toggle, select, drag });
   const [draftDragging, setDraftDragging] = useState(false);
 
   const perDay = useMemo(
@@ -111,11 +149,11 @@ export const WeekView = React.memo(function WeekView({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={{ width: GUTTER_WIDTH }} />
-        {perDay.map(({ day }) => {
-          const isToday = isSameDay(day, today);
+        {perDay.map(({ day }, col) => {
+          const isToday = dayKey(day) === today;
           return (
             <Pressable
-              key={dayKey(day)}
+              key={col}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.dayHeader,
                 hovered && styles.dayHeaderHover,
@@ -125,7 +163,8 @@ export const WeekView = React.memo(function WeekView({
               accessibilityLabel={`Open ${formatFullDay(day)}`}
             >
               <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]}>{formatWeekdayShort(day)}</Text>
-              <View style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
+              {/* A new view when a reused page becomes this week: Android draws a background added later with square corners. */}
+              <View key={isToday ? 'today' : 'day'} style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
                 <Text style={[styles.dateText, isToday && styles.dateTextToday]}>{day.getDate()}</Text>
               </View>
             </Pressable>
@@ -167,20 +206,20 @@ export const WeekView = React.memo(function WeekView({
       >
         <View style={[styles.grid, { height: GRID_HEIGHT }]}>
           <HourGutter />
-          <View style={styles.columns} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          <View style={styles.columns} onLayout={(e) => setWidth(measuredWidth(e.nativeEvent.layout.width))}>
             <HourLines />
             {width > 0 &&
-              perDay.map(({ day, timed }, i) => {
+              perDay.map(({ day, timed }, col) => {
                 const hasSelected = timed.some((pos) => selected.includes(pos.occ.key));
                 const hasDraft = !!draft && isSameDay(draft.range.start, day);
                 return (
                   <View
-                    key={dayKey(day)}
+                    key={col}
                     style={[
                       styles.dayColumn,
-                      { left: i * colWidth, width: colWidth },
+                      { left: col * colWidth, width: colWidth },
                       isWeekend(day) && styles.weekendColumn,
-                      isSameDay(day, today) && styles.todayColumn,
+                      dayKey(day) === today && styles.todayColumn,
                       // Keep dragged events above the neighbouring columns they slide over.
                       (hasSelected || hasDraft) && styles.raisedColumn,
                     ]}
@@ -191,7 +230,7 @@ export const WeekView = React.memo(function WeekView({
                         selectionMode ? done() : onPressSlot(atMinutes(day, slotMinutesFromPress(e)), { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
                       }
                     />
-                    {timed.map((pos) => {
+                    {timed.map((pos, i) => {
                       const inner = colWidth - 2;
                       if (isFoldBlock(pos.occ)) {
                         const fold = foldOf(pos.occ)!;
@@ -207,45 +246,25 @@ export const WeekView = React.memo(function WeekView({
                         );
                       }
                       const isSelected = selected.includes(pos.occ.key);
+                      const { left, width: blockWidth } = placeX(pos, inner);
                       return (
-                        <SelectableBlock
-                          key={pos.occ.key}
-                          style={[
-                            styles.block,
-                            {
-                              top: pos.top,
-                              height: pos.height - 1,
-                              left: 1 + placeX(pos, inner).left,
-                              width: placeX(pos, inner).width - 1,
-                              backgroundColor: pos.occ.color,
-                              borderLeftColor: pos.occ.color,
-                            },
-                          ]}
-                          selectedStyle={[styles.blockSelected, { borderColor: readableOn(pos.occ.color) }]}
+                        // By place, so a page that moves to another week fills in the same blocks. A checked
+                        // one is keyed by its event, since it must stay itself while it's dragged about.
+                        <WeekBlock
+                          key={isSelected ? pos.occ.key : i}
+                          occ={pos.occ}
+                          top={pos.top}
+                          height={pos.height}
+                          left={1 + left}
+                          width={blockWidth - 1}
                           selected={isSelected}
                           selectionMode={selectionMode}
-                          drag={drag}
+                          handlers={handlers}
                           offset={offset}
-                          onOpen={() => onPressEvent(pos.occ)}
-                          onToggle={() => toggle(pos.occ)}
-                          onLongPress={() => select(pos.occ)}
-                          accessibilityLabel={pos.occ.event.title}
-                        >
-                          {selectionMode ? (
-                            <View style={styles.checkboxCorner}>
-                              <SelectionCheckbox color={pos.occ.color} checked={isSelected} size={13} />
-                            </View>
-                          ) : null}
-                          {pos.height > 40 && eventIconKey(pos.occ.event.emoji) ? (
-                            <EventGlyph value={pos.occ.event.emoji} size={11} color={readableOn(pos.occ.color)} />
-                          ) : null}
-                          <Text numberOfLines={pos.height > 40 ? 3 : 1} style={[styles.blockText, { color: readableOn(pos.occ.color) }]}>
-                            {eventLabel(pos.occ.event)}
-                          </Text>
-                        </SelectableBlock>
+                        />
                       );
                     })}
-                    {isSameDay(day, today) ? <NowLine /> : null}
+                    {dayKey(day) === today ? <NowLine /> : null}
                     {hasDraft ? (
                       <DraftBlock
                         draft={draft}
@@ -253,8 +272,8 @@ export const WeekView = React.memo(function WeekView({
                         left={1}
                         width={colWidth - 3}
                         columnWidth={colWidth}
-                        minDays={-i}
-                        maxDays={6 - i}
+                        minDays={-col}
+                        maxDays={6 - col}
                         compact
                         onDragging={setDraftDragging}
                       />

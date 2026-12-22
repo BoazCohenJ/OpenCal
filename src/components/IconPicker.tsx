@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { InteractionManager, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { startTransition, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createStyles, radius, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
+import { useStages, whenIdle } from '../utils/idle';
 import { EMOJI_GROUPS } from '../utils/emojiList';
 import { EVENT_ICONS, EventGlyph, eventIconKey, Icon, toIconValue, type EventIconKey } from './Icon';
 import { Sheet } from './Sheet';
 import { TextField } from './ui';
 
 const KEYS = Object.keys(EVENT_ICONS) as EventIconKey[];
+/** Icons drawn at a time: all of them at once would hold up typing in the title. */
+const BATCH = 10;
 
 /**
  * True once the screen has settled after opening. Screens use it to build the icon grid (about 40 SVGs) hidden in the
@@ -16,8 +19,8 @@ const KEYS = Object.keys(EVENT_ICONS) as EventIconKey[];
 export function useIconPickerReady(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => setReady(true));
-    return () => task.cancel();
+    // After the screen has slid in and drawn the rest of itself.
+    return whenIdle(() => startTransition(() => setReady(true)), 600);
   }, []);
   return ready;
 }
@@ -37,7 +40,7 @@ export function IconPickerLayer({ open, children }: { open: boolean; children: R
 }
 
 /** Grid of SVG icons for events and stamps, plus a button for any emoji. Stores `icon:<key>`, or the emoji itself, in the `emoji` field. */
-export function IconPicker({
+export const IconPicker = React.memo(function IconPicker({
   value,
   onChange,
   color: colorProp,
@@ -55,6 +58,7 @@ export function IconPicker({
   // Build the (large) emoji sheet only once it has been asked for, so the icon menu opens quickly.
   const [emojiUsed, setEmojiUsed] = useState(false);
   const [typed, setTyped] = useState('');
+  const batch = useStages(Math.ceil(KEYS.length / BATCH) - 1);
   const pickEmoji = (emoji: string) => {
     onChange(emoji);
     setEmojiOpen(false);
@@ -74,7 +78,7 @@ export function IconPicker({
           <Text style={styles.legacy}>{legacy}</Text>
         </Pressable>
       ) : null}
-      {KEYS.map((key) => {
+      {KEYS.slice(0, (batch + 1) * BATCH).map((key) => {
         const active = key === selected;
         return (
           <Pressable
@@ -139,10 +143,10 @@ export function IconPicker({
       </Sheet> : null}
     </View>
   );
-}
+});
 
 /** Square button showing the current icon; used at the start of event/stamp title cards. */
-export function IconButtonTile({ value, color, onPress }: { value?: string; color: string; onPress: () => void }) {
+export const IconButtonTile = React.memo(function IconButtonTile({ value, color, onPress }: { value?: string; color: string; onPress: () => void }) {
   const styles = useStyles();
   return (
     <Pressable
@@ -153,7 +157,7 @@ export function IconButtonTile({ value, color, onPress }: { value?: string; colo
       <EventGlyph value={value} fallback="event" size={24} color={deepText(color)} />
     </Pressable>
   );
-}
+});
 
 const useStyles = createStyles((colors) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 14 },

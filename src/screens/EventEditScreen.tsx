@@ -1,5 +1,5 @@
 import { addDays, addMinutes, differenceInCalendarDays, differenceInMinutes, endOfDay, format, setHours, startOfDay } from 'date-fns';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { ColorPicker } from '../components/ColorPicker';
@@ -25,8 +25,11 @@ import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
 import { confirmAsync, notify } from '../utils/confirm';
 import { deviceTimeZone, formatPauseWindow, parseDayKey, parseTimestamp } from '../utils/dates';
 import { formatDuration } from '../utils/format';
+import { useStages } from '../utils/idle';
 import { newId } from '../utils/id';
+import { useStable } from '../utils/useStable';
 
+const NONE: number[] = [];
 const DURATION_PRESETS = [15, 30, 45, 60, 90, 120, 180] as const;
 
 export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>) {
@@ -44,6 +47,8 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
   const [titleFocused, setTitleFocused] = useState(!existing && !form.title);
   const [showEmoji, setShowEmoji] = useState(false);
   const pickerReady = useIconPickerReady();
+  // The screen opens with what fits on it; the sections further down follow right after.
+  const stage = useStages(2);
   // Which state the picker was in when the current touch began, so tapping the icon tile of an open picker closes it
   // instead of closing and reopening it.
   const pickerWasOpen = useRef(false);
@@ -80,8 +85,8 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
     }
     update(patch);
   };
-  const start = parseTimestamp(form.startDate);
-  const end = parseTimestamp(form.endDate);
+  const start = useMemo(() => parseTimestamp(form.startDate), [form.startDate]);
+  const end = useMemo(() => parseTimestamp(form.endDate), [form.endDate]);
   const calendar = calendarsById[form.calendarId];
   const eventColor = form.color ?? calendar?.color ?? colors.primary;
 
@@ -110,6 +115,22 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
           },
     );
   };
+
+  // The same functions on every render, so typing a title doesn't draw every (memoized) field again.
+  const onCalendar = useStable(changeCalendar);
+  const onStart = useStable(setStart);
+  const onEnd = useStable(setEnd);
+  const onRepeat = useStable((recurrenceRule: string | undefined) => edit({ recurrenceRule }));
+  const onPauses = useStable((pauseWindows: Event['pauseWindows']) => update({ pauseWindows }));
+  const onReminders = useStable((reminders: number[]) => edit({ reminders }));
+  const onAlarms = useStable((alarms: number[]) => update({ alarms }));
+  const onTags = useStable((tags: string[]) => edit({ tags }));
+  const onColor = useStable((color: string | undefined) => update({ color }));
+  const onTile = useStable(() => setShowEmoji(!pickerWasOpen.current));
+  const onIcon = useStable((emoji: string | undefined) => {
+    update({ emoji });
+    setShowEmoji(false);
+  });
 
   const normalized = (): Event | null => {
     const title = form.title.trim();
@@ -252,7 +273,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
       ) : null}
       <View style={styles.titleWrap}>
         <View style={[styles.titleCard, titleFocused && styles.titleCardFocused]}>
-          <IconButtonTile value={form.emoji} color={eventColor} onPress={() => setShowEmoji(!pickerWasOpen.current)} />
+          <IconButtonTile value={form.emoji} color={eventColor} onPress={onTile} />
           <TextInput
             style={styles.titleInput}
             placeholder="Event title"
@@ -270,17 +291,14 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
             <IconPicker
               color={eventColor}
               value={form.emoji}
-              onChange={(emoji) => {
-                update({ emoji });
-                setShowEmoji(false);
-              }}
+              onChange={onIcon}
             />
           </IconPickerLayer>
         ) : null}
       </View>
 
       <Section title="Calendar">
-        <CalendarSelector calendars={calendars} value={form.calendarId} onChange={changeCalendar} />
+        <CalendarSelector calendars={calendars} value={form.calendarId} onChange={onCalendar} />
         {calendar?.fold?.enabled || form.alwaysShow ? (
           <SwitchRow
             label="Always show"
@@ -310,10 +328,10 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
           </>
         ) : null}
         <Field label="Starts">
-          <DateTimeField value={start} onChange={setStart} mode={form.isAllDay ? 'date' : 'datetime'} />
+          <DateTimeField value={start} onChange={onStart} mode={form.isAllDay ? 'date' : 'datetime'} />
         </Field>
         <Field label={form.isAllDay || invalidRange ? 'Ends' : `Ends · ${formatDuration(durationMinutes)}`}>
-          <DateTimeField value={end} onChange={setEnd} mode={form.isAllDay ? 'date' : 'datetime'} />
+          <DateTimeField value={end} onChange={onEnd} mode={form.isAllDay ? 'date' : 'datetime'} />
           {invalidRange ? <Text style={styles.rangeError}>Ends before it starts</Text> : null}
         </Field>
         {!form.isAllDay ? (
@@ -330,83 +348,91 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
         ) : null}
       </Section>
 
-      <Section title="Repeat">
-        <RecurrenceEditor value={form.recurrenceRule} start={start} onChange={(recurrenceRule) => edit({ recurrenceRule })} />
-      </Section>
+      {stage >= 1 ? (
+        <>
+          <Section title="Repeat">
+            <RecurrenceEditor value={form.recurrenceRule} start={start} onChange={onRepeat} />
+          </Section>
 
-      {form.recurrenceRule ? (
-        <Section title="Pauses">
-          <PauseWindowsEditor value={form.pauseWindows} onChange={(pauseWindows) => update({ pauseWindows })} />
-          {calendar && calendar.pauseWindows.length > 0 ? (
-            <Text style={styles.inherited}>
-              Also paused by “{calendar.name}”: {calendar.pauseWindows.map(formatPauseWindow).join(', ')}
-            </Text>
+          {form.recurrenceRule ? (
+            <Section title="Pauses">
+              <PauseWindowsEditor value={form.pauseWindows} onChange={onPauses} />
+              {calendar && calendar.pauseWindows.length > 0 ? (
+                <Text style={styles.inherited}>
+                  Also paused by “{calendar.name}”: {calendar.pauseWindows.map(formatPauseWindow).join(', ')}
+                </Text>
+              ) : null}
+            </Section>
           ) : null}
-        </Section>
-      ) : null}
 
-      {form.recurrenceRule && form.skippedDates?.length ? (
-        <Section title="Deleted occurrences">
-          {form.skippedDates.map((day, i) => (
-            <View key={day}>
-              {i > 0 ? <Divider /> : null}
-              <View style={styles.skippedRow}>
-                <Text style={styles.skippedDate}>{format(parseDayKey(day), 'EEEE, MMM d, yyyy')}</Text>
-                <Button
-                  small
-                  variant="ghost"
-                  title="Restore"
-                  onPress={() => update({ skippedDates: form.skippedDates?.filter((d) => d !== day) })}
-                />
-              </View>
-            </View>
-          ))}
-        </Section>
-      ) : null}
+          {form.recurrenceRule && form.skippedDates?.length ? (
+            <Section title="Deleted occurrences">
+              {form.skippedDates.map((day, i) => (
+                <View key={day}>
+                  {i > 0 ? <Divider /> : null}
+                  <View style={styles.skippedRow}>
+                    <Text style={styles.skippedDate}>{format(parseDayKey(day), 'EEEE, MMM d, yyyy')}</Text>
+                    <Button
+                      small
+                      variant="ghost"
+                      title="Restore"
+                      onPress={() => update({ skippedDates: form.skippedDates?.filter((d) => d !== day) })}
+                    />
+                  </View>
+                </View>
+              ))}
+            </Section>
+          ) : null}
 
-      <Section title="Reminders">
-        <ReminderEditor
-          value={form.reminders}
-          onChange={(reminders) => edit({ reminders })}
-          alarms={form.alarms ?? []}
-          onAlarmsChange={(alarms) => update({ alarms })}
-          allDay={form.isAllDay}
-          allDayTime={notificationPrefs.allDayTime}
-        />
-        {form.alarms?.some((m) => form.reminders.includes(m)) ? (
-          <>
-            <Divider />
-            <SwitchRow
-              label="Ring during quiet times"
-              subtitle={form.alarmsInQuiet ? 'Do Not Disturb still skips them' : undefined}
-              value={form.alarmsInQuiet === true}
-              onValueChange={(alarmsInQuiet) => update({ alarmsInQuiet })}
+          <Section title="Reminders">
+            <ReminderEditor
+              value={form.reminders}
+              onChange={onReminders}
+              alarms={form.alarms ?? NONE}
+              onAlarmsChange={onAlarms}
+              allDay={form.isAllDay}
+              allDayTime={notificationPrefs.allDayTime}
             />
-          </>
-        ) : null}
-      </Section>
+            {form.alarms?.some((m) => form.reminders.includes(m)) ? (
+              <>
+                <Divider />
+                <SwitchRow
+                  label="Ring during quiet times"
+                  subtitle={form.alarmsInQuiet ? 'Do Not Disturb still skips them' : undefined}
+                  value={form.alarmsInQuiet === true}
+                  onValueChange={(alarmsInQuiet) => update({ alarmsInQuiet })}
+                />
+              </>
+            ) : null}
+          </Section>
+        </>
+      ) : null}
 
-      <Section title="Details">
-        <Field label="Location">
-          <TextField value={form.location ?? ''} onChangeText={(location) => edit({ location })} />
-        </Field>
-        <Field label="Notes">
-          <TextField value={form.description ?? ''} onChangeText={(description) => update({ description })} multiline />
-        </Field>
-        <Field label="Tags">
-          <TagEditor value={form.tags} onChange={(tags) => edit({ tags })} suggestions={allTags} />
-        </Field>
-      </Section>
+      {stage >= 2 ? (
+        <>
+          <Section title="Details">
+            <Field label="Location">
+              <TextField value={form.location ?? ''} onChangeText={(location) => edit({ location })} />
+            </Field>
+            <Field label="Notes">
+              <TextField value={form.description ?? ''} onChangeText={(description) => update({ description })} multiline />
+            </Field>
+            <Field label="Tags">
+              <TagEditor value={form.tags} onChange={onTags} suggestions={allTags} />
+            </Field>
+          </Section>
 
-      <Section title="Color">
-        <ColorPicker value={form.color} inheritColor={calendar?.color} onChange={(color) => update({ color })} />
-      </Section>
+          <Section title="Color">
+            <ColorPicker value={form.color} inheritColor={calendar?.color} onChange={onColor} />
+          </Section>
 
-      <View style={styles.actions}>
-        {existing ? <Button variant="secondary" title="Share event" onPress={shareOut} /> : null}
-        <Button variant="secondary" title="Save as stamp" onPress={saveAsStamp} />
-        {existing ? <Button variant="danger" title="Delete event" onPress={remove} /> : null}
-      </View>
+          <View style={styles.actions}>
+            {existing ? <Button variant="secondary" title="Share event" onPress={shareOut} /> : null}
+            <Button variant="secondary" title="Save as stamp" onPress={saveAsStamp} />
+            {existing ? <Button variant="danger" title="Delete event" onPress={remove} /> : null}
+          </View>
+        </>
+      ) : null}
     </ScrollView>
   );
 }

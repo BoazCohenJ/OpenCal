@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, PressableStateCallbackType, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { createStyles, fonts, radius, shadow, spacing, useTheme } from '../theme';
+import { formatMonthYear } from '../utils/dates';
 import { useDesktop } from '../utils/desktop';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -14,6 +15,47 @@ const YEAR_LABEL_HEIGHT = 46;
 const YEAR_PADDING = 22;
 /** Every year block has the same height, so the list can snap year by year and jump straight to one. */
 const YEAR_HEIGHT = YEAR_LABEL_HEIGHT + 3 * CELL_HEIGHT + 2 * GAP + YEAR_PADDING;
+
+/** One year of the list. Months are 0-11, or -1 for none; those after `lastMonth` can't be picked. */
+const YearBlock = React.memo(function YearBlock({ year, selected, current, lastMonth, onSelect }: {
+  year: number;
+  selected: number;
+  current: number;
+  lastMonth: number;
+  onSelect: (month: Date) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.year}>
+      <Text style={[styles.yearLabel, current >= 0 && styles.yearLabelCurrent]}>{year}</Text>
+      <View style={styles.grid}>
+        {MONTHS.map((m) => {
+          const month = new Date(year, m, 1);
+          const disabled = m > lastMonth;
+          return (
+            <Pressable
+              key={m}
+              disabled={disabled}
+              onPress={() => onSelect(month)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: m === selected, disabled }}
+              accessibilityLabel={formatMonthYear(month)}
+              style={({ pressed }) => [
+                styles.cell,
+                m === current && styles.cellCurrent,
+                m === selected && styles.cellSelected,
+                disabled && styles.cellDisabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.cellText, m === current && styles.cellTextCurrent, m === selected && styles.cellTextSelected]}>{MONTH_LABELS[m]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+});
 
 /**
  * A vertical list of years, each with a 4×3 grid of months. Scroll up or down to move between
@@ -56,37 +98,13 @@ export function MonthYearGrid({
       initialNumToRender={3}
       windowSize={5}
       renderItem={({ item: year }) => (
-        <View style={styles.year}>
-          <Text style={[styles.yearLabel, year === now.getFullYear() && styles.yearLabelCurrent]}>{year}</Text>
-          <View style={styles.grid}>
-            {MONTHS.map((m) => {
-              const selected = showSelection && year === value.getFullYear() && m === value.getMonth();
-              const current = year === now.getFullYear() && m === now.getMonth();
-              const disabled = year * 12 + m > maxKey;
-              return (
-                <Pressable
-                  key={m}
-                  disabled={disabled}
-                  onPress={() => onSelect(new Date(year, m, 1))}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected, disabled }}
-                  accessibilityLabel={format(new Date(year, m, 1), 'MMMM yyyy')}
-                  style={({ pressed }) => [
-                    styles.cell,
-                    current && styles.cellCurrent,
-                    selected && styles.cellSelected,
-                    disabled && styles.cellDisabled,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[styles.cellText, current && styles.cellTextCurrent, selected && styles.cellTextSelected]}>
-                    {MONTH_LABELS[m]}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        <YearBlock
+          year={year}
+          selected={showSelection && year === value.getFullYear() ? value.getMonth() : -1}
+          current={year === now.getFullYear() ? now.getMonth() : -1}
+          lastMonth={Math.min(11, maxKey - year * 12)}
+          onSelect={onSelect}
+        />
       )}
     />
   );
