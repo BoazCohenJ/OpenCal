@@ -76,7 +76,7 @@ Releases that change native parts of the app (icons, splash, new native modules)
 
 ### Install with Obtainium (no over-the-air updates)
 
-Releases also carry a `-fdroid` APK: the F-Droid variant (`com.boazcohen.opencal`) with no remote code loading. It is a different app id from the build above, so it installs next to it instead of updating it; move your data over with Import & export. In [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/BoazCohenJ/OpenCal` and set the APK filter to `fdroid`. Obtainium then follows new releases and offers each update.
+Releases also carry a `-fdroid` APK: the F-Droid variant (`com.boazcohen.opencal`) with no remote code loading. It is a different app id from the build above, so it installs next to it instead of updating it; move your data over with Import & export. **[Add OpenCal to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.boazcohen.opencal%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBoazCohenJ%2FOpenCal%22%2C%22author%22%3A%22BoazCohenJ%22%2C%22name%22%3A%22OpenCal%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fdroid%5C%22%7D%22%7D)** on your phone, or in [Obtainium](https://github.com/ImranR98/Obtainium) add `https://github.com/BoazCohenJ/OpenCal` and set the APK filter to `fdroid`. Obtainium then follows new releases and offers each update.
 
 ## Feedback
 
