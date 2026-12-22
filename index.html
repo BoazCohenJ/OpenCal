@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCal: open-source, local-first calendar app for Android</title>
+<meta name="description" content="Free, open-source calendar app for Android that works offline, with no account, ads or Google services. Pause repeats, schedule quiet time, set real alarms, and sync through your own server.">
+<link rel="canonical" href="https://boazcohenj.github.io/OpenCal/">
+<link rel="icon" type="image/png" href="icon-64.png">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OpenCal: open-source, local-first calendar app for Android">
+<meta property="og:description" content="No account, no ads, no Google services. Pause repeats, schedule quiet time, set real alarms.">
+<meta property="og:url" content="https://boazcohenj.github.io/OpenCal/">
+<meta property="og:image" content="https://boazcohenj.github.io/OpenCal/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "OpenCal",
+ "url": "https://boazcohenj.github.io/OpenCal/",
+ "description": "Free, open-source calendar app for Android that works offline, with no account, ads or Google services. Pause repeats, schedule quiet time, set real alarms, and sync through your own server.",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Android",
+ "downloadUrl": "https://github.com/BoazCohenJ/OpenCal/releases/latest",
+ "license": "https://github.com/BoazCohenJ/OpenCal/blob/main/LICENSE",
+ "image": "https://boazcohenj.github.io/OpenCal/social.png",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "author": {
+  "@type": "Person",
+  "name": "Boaz Cohen",
+  "url": "https://boazcohen.dev/"
+ }
+}
+</script>
+<style>:root{--bg:#f6efe5;--surface:#fffcf7;--text:#231f1a;--muted:#665d52;--line:#e2d8c9;--accent:#c23f27;--accent-ink:#fff;--link:#b03620;--display:Fraunces,Georgia,serif}
+@media(prefers-color-scheme:dark){:root{--bg:#191613;--surface:#24201c;--text:#f4ece1;--muted:#b5aa9c;--line:#3a342d;--accent:#e8674e;--accent-ink:#1d0d08;--link:#f28a74}}
+@font-face{font-family:Fraunces;src:url(fraunces.woff2) format("woff2");font-weight:700;font-display:swap}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center;padding:28px 0 56px}
+.phones{display:grid;grid-template-columns:1fr 1fr;gap:18px}.phones img{border-radius:22px}
+.views{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.views img{border-radius:18px}
+@media(max-width:860px){.views{grid-template-columns:1fr 1fr}}
+
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--link)}a:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);text-decoration:none}.brand img{width:32px;height:32px;border-radius:8px}
+nav a{color:var(--muted);text-decoration:none;margin-left:20px;font-size:15px}nav a:hover{color:var(--text)}
+h1,h2{font-family:var(--display);text-wrap:balance}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.02em;margin:0 0 18px}
+h2{font-size:30px;line-height:1.2;letter-spacing:-.01em;margin:0 0 22px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 28px;max-width:34em}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;padding:13px 22px;border-radius:10px;font-weight:600;text-decoration:none;font-size:16px;border:1px solid var(--line);color:var(--text);background:var(--surface)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn:hover{filter:brightness(1.07)}
+.meta{margin-top:16px;color:var(--muted);font-size:14px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+img{max-width:100%;height:auto}.shot{display:block;border:1px solid var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 32px}
+.grid h3{margin:0 0 6px;font-size:17px}.grid p{margin:0;color:var(--muted);font-size:15.5px}
+ol{padding-left:1.2em;margin:0;max-width:44em}li{margin-bottom:10px}.note{color:var(--muted);max-width:44em;margin:20px 0 0}
+details{border-bottom:1px solid var(--line);padding:14px 0;max-width:48em}summary{cursor:pointer;font-weight:600}details p{color:var(--muted);margin:10px 0 0}
+footer{padding:32px 0 56px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:860px){.hero{grid-template-columns:1fr!important}.grid{grid-template-columns:1fr 1fr}nav a:not(.gh){display:none}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.wrap{padding:0 16px}.btn{width:100%;justify-content:center}section{padding:44px 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="./"><img src="icon-64.png" alt="">OpenCal</a>
+<nav><a href="#features">Features</a><a href="#start">Get started</a><a href="#faq">FAQ</a><a class="gh" href="https://github.com/BoazCohenJ/OpenCal">GitHub</a></nav></header>
+<main>
+<div class="hero"><div><h1>An open-source calendar for Android that stays on your phone.</h1><p class="lede">OpenCal needs no account and uses no Google services. It can pause a repeating event for the holidays, silence reminders on a schedule, and ring a real alarm when a notification isn't enough.</p>
+<div class="cta"><a class="btn primary" href="https://github.com/BoazCohenJ/OpenCal/releases/latest">Download for Android</a><a class="btn" href="https://github.com/BoazCohenJ/OpenCal">View source</a></div>
+<p class="meta">Free and open source (MIT) · Android APK · no ads, no tracking</p></div><div class="phones"><img class="shot" src="month.webp" width="585" height="1266" alt="OpenCal month view with colored events"><img class="shot" src="week.webp" width="585" height="1266" alt="OpenCal week view"></div></div>
+<section id="features"><h2>What it does</h2><div class="grid"><div><h3>Pause a repeat</h3><p>Skip a date range for one repeating event or a whole calendar. It resumes on its own, with nothing to delete or re-create.</p></div>
+<div><h3>Alarms and notifications</h3><p>Any reminder can be an alarm that rings until you dismiss or snooze it. Mix both on one event.</p></div>
+<div><h3>Scheduled quiet time</h3><p>Add “every Monday 17:00 to 18:00” like an event, and reminders in that window arrive silently or are skipped.</p></div>
+<div><h3>Stamps</h3><p>Save the events you repeat by hand, like gym or coffee, and drop one on any empty time slot.</p></div>
+<div><h3>Quick Add</h3><p>Type “Lunch with John Fri 1pm at Cafe X” and check the event before saving it.</p></div>
+<div><h3>Fold a calendar</h3><p>Show a school day or a day of meetings as one block, and tap it to open it up.</p></div>
+<div><h3>Floating or fixed time</h3><p>A 9:00 run stays at 9:00 when you travel. A fixed meeting keeps its own time zone, through daylight-saving changes too.</p></div>
+<div><h3>Home-screen widgets</h3><p>Schedule, Today, Week and Month widgets that follow your theme and roll over at midnight.</p></div>
+<div><h3>Import, export, subscribe</h3><p>Move events with standard .ics files, back everything up to one file, or follow a timetable from a webcal link.</p></div>
+</div></section>
+<section><h2>Four views, light and dark</h2><div class="views"><img class="shot" src="schedule.webp" width="585" height="1266" alt="Schedule view listing upcoming events" loading="lazy"><img class="shot" src="day.webp" width="585" height="1266" alt="Day view" loading="lazy"><img class="shot" src="event-editor.webp" width="585" height="1266" alt="Event editor" loading="lazy"><img class="shot" src="month-dark.webp" width="585" height="1266" alt="Month view in dark mode" loading="lazy"></div></section>
+<section><h2>Sync through your own server, if you want to</h2><p class="lede">Run the small OpenCal server at home with Docker and every phone stays in step. It also offers calendar tools over MCP, so an assistant like Claude or ChatGPT can read your schedule and add or move events. Each change waits in an inbox on your phone, where you keep it or undo it.</p><a class="btn" href="https://github.com/BoazCohenJ/OpenCal/blob/main/server/README.md">Read the server guide</a></section>
+<section id="start"><h2>Get started</h2><ol><li>Open the <a href="https://github.com/BoazCohenJ/OpenCal/releases/latest">latest release</a> on your phone and download the <code>arm64</code> APK.</li>
+<li>Open it, and allow installing from your browser when Android asks.</li>
+<li>Follow the short welcome tour, then import your old calendar as an .ics file or start fresh.</li>
+</ol><p class="note">Prefer Obtainium? Add <code>https://github.com/BoazCohenJ/OpenCal</code> and set the APK filter to <code>fdroid</code>. That build has no over-the-air updates and installs as a separate app.</p></section>
+<section id="faq"><h2>FAQ</h2><details><summary>Does OpenCal need an account or internet access?</summary><p>No. Events and reminders live on the phone. Internet is only used for things you choose, like syncing or subscribed calendars, and for app updates in the standard build.</p></details>
+<details><summary>Can I bring events from Google Calendar?</summary><p>Yes. Export them from Google Calendar as an .ics file and import it. You can export back to .ics too, for Google Calendar, Apple Calendar or Outlook.</p></details>
+<details><summary>Is it on Google Play?</summary><p>No. Download the APK from GitHub or follow releases with Obtainium.</p></details>
+<details><summary>Does it run on iPhone or the web?</summary><p>It's built with Expo, so the code also runs on iOS and the web, but the ready-made download is for Android.</p></details>
+</section>
+</main>
+<footer>OpenCal is free, open-source software under the MIT license, made by <a href="https://boazcohen.dev/">Boaz Cohen</a>. <a href="https://github.com/BoazCohenJ/OpenCal/issues">Report a problem</a></footer>
+</div>
+</body>
+</html>
