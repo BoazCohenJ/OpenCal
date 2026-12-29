@@ -40,8 +40,8 @@ export function EventPeek({
     <View style={[styles.head, { backgroundColor: softBg(occ.color) }]}>
       <EventGlyph value={event.emoji?.startsWith('icon:') ? event.emoji : undefined} fallback="event" size={24} color={deepText(occ.color)} />
       <View style={styles.headText}>
-        <Text style={[styles.title, { color: deepText(occ.color) }]}>{eventLabel(event)}</Text>
-        <Text style={[styles.when, { color: deepText(occ.color) }]}>{formatRange(occ.start, occ.end, event.isAllDay)}</Text>
+        <Text style={[styles.title, { color: deepText(occ.color) }]} numberOfLines={5} maxFontSizeMultiplier={1.3}>{eventLabel(event)}</Text>
+        <Text style={[styles.when, { color: deepText(occ.color) }]} maxFontSizeMultiplier={1.5}>{formatRange(occ.start, occ.end, event.isAllDay)}</Text>
       </View>
     </View>
   );

@@ -189,7 +189,7 @@ function SheetBody({
               <Text style={styles.title} numberOfLines={1}>
                 {title}
               </Text>
-              <Pressable onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+              <Pressable accessibilityRole="button" onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
                 <Text style={styles.action}>{actionLabel}</Text>
               </Pressable>
             </View>

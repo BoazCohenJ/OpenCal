@@ -26,8 +26,11 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   // A date or time picked by hand, until the text names another one.
   const [picked, setPicked] = useState<{ start: Date; dateText?: string } | null>(null);
   const added = useRef(false);
-  const [fallbackStart] = useState(() => (route.params?.start ? new Date(route.params.start) : nextRoundedHour()));
-  const parsed = useMemo(() => parseEventText(text, undefined, fallbackStart), [text, fallbackStart]);
+  const shownStart = route.params?.start;
+  const [fallbackStart] = useState(() => (shownStart ? new Date(shownStart) : nextRoundedHour()));
+  // The day a time on its own belongs to: the picked one, or the one on screen when that isn't today.
+  const day = picked?.start ?? (shownStart ? fallbackStart : undefined);
+  const parsed = useMemo(() => parseEventText(text, undefined, day), [text, day]);
   const hasInput = text.trim().length > 0;
 
   useLayoutEffect(() => {
@@ -35,7 +38,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   }, [navigation]);
 
   const resolvedTimes = () => {
-    const start = picked && picked.dateText === parsed.dateText ? picked.start : (parsed.start ?? fallbackStart);
+    const start = picked && (!parsed.start || picked.dateText === parsed.dateText) ? picked.start : (parsed.start ?? fallbackStart);
     if (parsed.isAllDay && parsed.start && parsed.end) {
       return { start, end: endOfDay(addDays(start, differenceInCalendarDays(parsed.end, parsed.start))) };
     }
@@ -117,7 +120,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
         <View style={styles.previewWhen}>
           <DateTimeField value={start} onChange={(d) => setPicked({ start: d, dateText: parsed.dateText })} mode={parsed.isAllDay ? 'date' : 'datetime'} />
           {!parsed.isAllDay || !isSameDay(start, end) ? (
-            <Text style={[styles.previewLine, { color: deepText(color) }]}>to {parsed.isAllDay ? format(end, 'EEE, MMM d') : formatTime(end)}</Text>
+            <Text style={[styles.previewLine, { color: deepText(color) }]}>to {parsed.isAllDay ? format(end, 'EEE, MMM d') : isSameDay(start, end) ? formatTime(end) : `${format(end, 'EEE, MMM d')}, ${formatTime(end)}`}</Text>
           ) : null}
         </View>
         {parsed.location ? (

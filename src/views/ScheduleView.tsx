@@ -254,10 +254,10 @@ const useStyles = createStyles((colors) => ({
   todayText: { fontSize: 13, fontFamily: fonts.medium, color: colors.onPrimary },
   nothing: { fontSize: 14, color: colors.textMuted, marginLeft: 'auto' },
   item: { flexDirection: 'row', gap: 6, marginBottom: 6 },
-  past: { opacity: 0.6 },
+  past: { opacity: 0.7 },
   pressed: { opacity: 0.7 },
   // Wide enough for "12:30 PM" at the largest size it grows to.
-  time: { width: 80, paddingTop: 10 },
+  time: { width: 84, paddingTop: 10 },
   timeMain: { fontSize: 14, fontWeight: '500', color: colors.text, fontVariant: ['tabular-nums'] },
   timeSub: { fontSize: 13, color: colors.textMuted, marginTop: 1, fontVariant: ['tabular-nums'] },
   block: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 9 },

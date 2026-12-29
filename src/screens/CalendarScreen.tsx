@@ -143,10 +143,10 @@ function assignSlots(before: ReadonlyMap<string, number> | undefined, keys: stri
   return slots;
 }
 
-/** The views drawn as pages. Schedule is one long list, so it isn't kept while another view shows. */
 /** What one step moves by in each view, in words. */
 const PERIOD: Record<ViewMode, string> = { schedule: 'week', day: 'day', week: 'week', month: 'month' };
 
+/** The views drawn as pages. Schedule is one long list, so it isn't kept while another view shows. */
 type PagedMode = Exclude<ViewMode, 'schedule'>;
 const PAGED_MODES: PagedMode[] = ['month', 'week', 'day'];
 
@@ -683,6 +683,11 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     if (mode === 'month' && isSameMonth(cursor, new Date())) return nextRoundedHour();
     return setHours(startOfDay(cursor), 9);
   };
+  // No start on today: the composer then takes the next hour, which late at night is already tomorrow's.
+  const quickAdd = () => {
+    const onToday = isSameDay(cursor, new Date()) || (mode === 'month' && isSameMonth(cursor, new Date()));
+    navigation.navigate('QuickAdd', onToday ? undefined : { start: defaultStart().toISOString() });
+  };
 
   // Stable, so pages that didn't change can skip re-rendering (MonthView is memoized).
   const openEvent = useCallback(
@@ -931,7 +936,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     else if (key === 'm') go(() => changeMode('month'));
     else if (key === 's') go(() => changeMode('schedule'));
     else if (key === 'c') go(() => newEventAt(defaultStart()));
-    else if (key === 'q') go(() => navigation.navigate('QuickAdd'));
+    else if (key === 'q') go(quickAdd);
     else if (key === '/' || key === 'f') go(() => navigation.navigate('HiddenEvents', { search: true }));
   };
   useLayoutEffect(() => {
@@ -953,7 +958,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   };
   // The same functions on every render, so the bars around the calendar don't redraw with it.
   const onChangeMode = useStable(changeMode);
-  const onAdd = useStable(() => navigation.navigate('QuickAdd', { start: defaultStart().toISOString() }));
+  const onAdd = useStable(quickAdd);
   const onPickDay = useStable(jumpTo);
   const weekEnd = addDays(range.start, 6);
   const desktopTitle =
@@ -1055,7 +1060,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           <InboxButton onPress={() => navigation.navigate('Inbox')} />
           <IconButton icon="search" onPress={() => navigation.navigate('HiddenEvents', { search: true })} accessibilityLabel="Search events (/)" />
           <Pressable
-            onPress={() => navigation.navigate('QuickAdd')}
+            onPress={quickAdd}
             style={({ hovered }: PressableStateCallbackType & { hovered?: boolean }) => [styles.quickAdd, hovered && styles.quickAddHover]}
             accessibilityLabel="Quick add with natural language"
           >
@@ -1077,7 +1082,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
               onPress={() => setMonthPickerOpen(true)}
               style={({ pressed }) => [styles.titleButton, pressed && styles.titlePressed]}
               accessibilityRole="button"
-              accessibilityLabel={`${title}. Choose a month`}
+              accessibilityLabel={`${mode === 'month' ? title : format(shown, 'EEEE, MMMM d')}. Choose a month`}
               // Swiping belongs to the screen reader when one is on, so these are how it moves through time.
               accessibilityActions={[
                 { name: 'next', label: `Next ${PERIOD[mode]}` },

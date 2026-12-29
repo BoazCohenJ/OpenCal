@@ -345,6 +345,8 @@ assert.deepEqual(received.map((e) => [e.id, e.title, e.startDate, e.endDate, e.t
   assert.deepEqual(at('Dentist tomorrow 7pm', shown), ['2026-12-30', 19, 1]);
   assert.deepEqual(at('Dentist Fri 7pm', shown), ['2027-01-01', 19, 1]);
   assert.deepEqual(at('Dentist 9am', now), ['2026-12-30', 9, 1]);
+  assert.deepEqual(at('Call 11:45pm', undefined), ['2026-12-29', 23, 1]);
+  assert.deepEqual(at('Run this evening', shown).slice(0, 1), ['2026-12-29']);
   found('A time without a day went to today instead of the day on screen', at('Dentist 7pm', shown));
 }
 
