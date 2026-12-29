@@ -163,7 +163,7 @@ const useStyles = createStyles((colors) => ({
   foldPillOn: { backgroundColor: colors.primarySoft },
   foldPillHover: { opacity: 0.8 },
   foldPillText: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
-  foldPillTextOn: { color: colors.primary },
+  foldPillTextOn: { color: colors.accentText },
   showAllRow: {
     flexDirection: 'row',
     alignItems: 'center',

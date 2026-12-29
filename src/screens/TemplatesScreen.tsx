@@ -1,5 +1,5 @@
 import React, { useLayoutEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Button, EmptyState, HeaderButton } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { ScreenProps } from '../navigation/types';
@@ -37,7 +37,7 @@ export function TemplatesScreen({ navigation }: ScreenProps<'Templates'>) {
         const cal = calendarsById[t.calendarId];
         const color = t.color ?? cal?.color ?? colors.primary;
         return (
-          <View key={t.id} style={[styles.card, { borderLeftColor: color }]}>
+          <View key={t.id} style={styles.card}>
             <Pressable style={styles.cardMain} onPress={() => navigation.navigate('TemplateEdit', { templateId: t.id })}>
               <View style={[styles.glyph, { backgroundColor: softBg(color) }]}>
                 <EventGlyph value={t.emoji} fallback="event" size={20} color={deepText(color)} />
@@ -85,9 +85,6 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderLeftWidth: 5,
     paddingRight: 10,
   },
   cardMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },

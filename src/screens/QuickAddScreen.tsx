@@ -1,29 +1,28 @@
 import { addMinutes, format } from 'date-fns';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Icon } from '../components/Icon';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { CalendarSelector } from '../components/Selectors';
 import { useToast } from '../components/Toast';
-import { Button, Chip, Divider, HeaderButton, Section } from '../components/ui';
+import { Button, Chip, HeaderButton, Section } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { ScreenProps } from '../navigation/types';
 import { parseEventText } from '../services/naturalLanguage';
 import { buildNewEvent } from '../services/newEvent';
+import { confirmDeleteStamp } from '../services/templates';
 import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
+import { deepText, softBg } from '../utils/color';
 import { formatRange, nextRoundedHour } from '../utils/dates';
-
-const EXAMPLES = ['Lunch with John Fri 1pm at Cafe X', 'Dentist next Tuesday 9:30am', 'Team offsite Oct 12 - Oct 14', 'Call mom tomorrow 7pm'];
 
 export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   const styles = useStyles();
   const { colors } = useTheme();
   const showToast = useToast();
-  const { calendars, calendarsById, defaultCalendarId, defaultEventMinutes, notificationPrefs, saveEvent, deleteEvent } =
+  const { calendars, calendarsById, defaultCalendarId, defaultEventMinutes, notificationPrefs, saveEvent, deleteEvent, templates, deleteTemplate } =
     useCalendarContext();
   const sharedText = route.params?.sharedText;
   const [text, setText] = useState(sharedText ?? '');
   const [calendarId, setCalendarId] = useState(defaultCalendarId);
-  const [focused, setFocused] = useState(true);
+  const [fallbackStart] = useState(() => (route.params?.start ? new Date(route.params.start) : nextRoundedHour()));
   const added = useRef(false);
   const parsed = useMemo(() => parseEventText(text), [text]);
   const hasInput = text.trim().length > 0;
@@ -33,7 +32,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   }, [navigation]);
 
   const resolvedTimes = () => {
-    const start = parsed.start ?? nextRoundedHour();
+    const start = parsed.start ?? fallbackStart;
     const end = parsed.end ?? addMinutes(start, defaultEventMinutes);
     return { start, end };
   };
@@ -85,105 +84,73 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
     });
   };
 
+  const { start, end } = resolvedTimes();
+  const color = calendarsById[calendarId]?.color ?? colors.border;
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={[styles.inputCard, focused && styles.inputCardFocused]}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          placeholder="Describe your event…"
-          placeholderTextColor={colors.textFaint}
-          style={styles.input}
-          autoFocus
-          multiline
-          submitBehavior="submit"
-          onSubmitEditing={() => hasInput && addNow()}
-          returnKeyType="done"
-        />
-        {hasInput ? (
-          <Pressable onPress={() => setText('')} hitSlop={10} accessibilityLabel="Clear text" style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}>
-            <Icon name="x" size={16} color={colors.textMuted} />
-          </Pressable>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder="Lunch with John Fri 1pm at Cafe X"
+        placeholderTextColor={colors.textFaint}
+        accessibilityLabel="Describe the event"
+        style={styles.input}
+        autoFocus
+        multiline
+        submitBehavior="submit"
+        onSubmitEditing={addNow}
+        returnKeyType="done"
+      />
+
+      {/* What will be added, updating as you type. Always there, so nothing below it moves. */}
+      <View style={[styles.preview, { backgroundColor: softBg(color) }]}>
+        <Text style={[styles.previewTitle, { color: deepText(color) }]} numberOfLines={2}>
+          {parsed.title || 'New event'}
+        </Text>
+        <Text style={[styles.previewLine, { color: deepText(color) }]}>{formatRange(start, end, parsed.isAllDay)}</Text>
+        {parsed.location ? (
+          <Text style={[styles.previewLine, { color: deepText(color) }]} numberOfLines={1}>
+            {parsed.location}
+          </Text>
         ) : null}
       </View>
 
-      {!hasInput ? (
-        <View style={styles.wrap}>
-          {EXAMPLES.map((e) => (
-            <Chip key={e} label={e} onPress={() => setText(e)} />
-          ))}
-        </View>
-      ) : (
-        <Section title="Preview">
-          <PreviewRow label="Title" value={parsed.title || 'Untitled'} muted={!parsed.title} />
-          <Divider />
-          <PreviewRow
-            label="When"
-            value={parsed.start && parsed.end ? formatRange(parsed.start, parsed.end, parsed.isAllDay) : 'No date found, defaults to the next hour'}
-            muted={!parsed.start}
-            hint={parsed.dateText ? `from “${parsed.dateText}”` : undefined}
-          />
-          <Divider />
-          <PreviewRow label="Where" value={parsed.location ?? 'No location'} muted={!parsed.location} />
-        </Section>
-      )}
+      <View style={styles.actions}>
+        <Button variant="secondary" title="More options" onPress={review} style={styles.action} />
+        <Button title="Add event" onPress={addNow} disabled={!hasInput} style={styles.action} />
+      </View>
 
       <Section title="Calendar">
         <CalendarSelector calendars={calendars} value={calendarId} onChange={setCalendarId} />
       </Section>
 
-      <View style={styles.actions}>
-        <Button title="Add event" onPress={addNow} disabled={!hasInput} />
-        <Button variant="secondary" title="More options" onPress={review} disabled={!hasInput} />
-      </View>
+      {templates.length && !sharedText ? (
+        <Section title="Stamps">
+          <View style={styles.wrap}>
+            {templates.map((t) => (
+              <Chip
+                key={t.id}
+                label={t.name}
+                onPress={() => navigation.replace('Stamp', { templateId: t.id, start: (parsed.start ?? fallbackStart).toISOString() })}
+                onLongPress={() => void confirmDeleteStamp(t, deleteTemplate)}
+              />
+            ))}
+          </View>
+        </Section>
+      ) : null}
     </ScrollView>
-  );
-}
-
-function PreviewRow({ label, value, muted, hint }: { label: string; value: string; muted?: boolean; hint?: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, muted && styles.muted]}>{value}</Text>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-    </View>
   );
 }
 
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 48 },
-  inputCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: spacing.lg,
-  },
-  inputCardFocused: { borderColor: colors.primary },
-  input: { flex: 1, fontSize: 22, fontFamily: fonts.display, color: colors.text, minHeight: 60 },
-  clearButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  pressed: { opacity: 0.7 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.lg },
-  row: { paddingHorizontal: 16, paddingVertical: 12 },
-  rowLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-  rowValue: { fontSize: 16, color: colors.text, marginTop: 2 },
-  muted: { color: colors.textFaint },
-  hint: { fontSize: 12, color: colors.primary, marginTop: 2 },
-  actions: { gap: 10 },
+  input: { fontSize: 25, lineHeight: 32, fontFamily: fonts.medium, color: colors.text, minHeight: 80, textAlignVertical: 'top', paddingVertical: 4 },
+  preview: { borderRadius: radius.lg, padding: 16, gap: 4, minHeight: 112, marginTop: spacing.md },
+  previewTitle: { fontSize: 18, fontFamily: fonts.display },
+  previewLine: { fontSize: 15, fontFamily: fonts.regular },
+  actions: { flexDirection: 'row', gap: 10, marginTop: spacing.md, marginBottom: spacing.xl },
+  action: { flex: 1 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: spacing.lg },
 }));

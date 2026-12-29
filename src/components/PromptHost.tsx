@@ -17,7 +17,7 @@ export function PromptHost() {
       {prompt ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
           <View style={[styles.icon, prompt.destructive && styles.dangerIcon]}>
-            <Icon name={prompt.destructive ? 'x' : 'calendar'} size={24} color={prompt.destructive ? colors.danger : colors.primary} />
+            <Icon name={prompt.destructive ? 'x' : 'calendar'} size={24} color={prompt.destructive ? colors.danger : colors.accentText} />
           </View>
           <Text accessibilityRole="header" style={styles.title}>{prompt.title}</Text>
           {prompt.message ? <Text style={styles.message}>{prompt.message}</Text> : null}

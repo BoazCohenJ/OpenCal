@@ -9,8 +9,9 @@ export type RootStackParamList = {
   Calendar: { mode?: string; date?: string } | undefined;
   /** `importId`: a new event from an invitation keeps the invite's id, so opening it again updates it. */
   EventEdit: { eventId?: string; occurrenceStart?: string; draft?: EventDraft; fromQuickAdd?: boolean; importId?: string } | undefined;
-  /** `sharedText`: text shared to OpenCal from another app (a message, a note), kept as the description. */
-  QuickAdd: { sharedText?: string } | undefined;
+  /** `sharedText`: text shared to OpenCal from another app (a message, a note), kept as the description.
+   * `start`: when the event is unless the text says otherwise. */
+  QuickAdd: { sharedText?: string; start?: string } | undefined;
   Stamp: { templateId?: string; start?: string } | undefined;
   /** The welcome tour: the first screen on a new device, reopened from Settings → About. */
   Onboarding: undefined;

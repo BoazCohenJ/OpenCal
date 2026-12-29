@@ -7,7 +7,6 @@ import {
   differenceInCalendarMonths,
   differenceInCalendarWeeks,
   differenceInMinutes,
-  endOfWeek,
   format,
   isSameDay,
   isSameMonth,
@@ -21,15 +20,18 @@ import React, { Activity, startTransition, useCallback, useDeferredValue, useEff
 import { useFocusEffect } from '@react-navigation/native';
 import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomNav } from '../components/BottomNav';
+import { EventPeek } from '../components/EventPeek';
 import { EventGlyph, Icon } from '../components/Icon';
 import { MonthYearSheet } from '../components/MonthYearPicker';
 import { QuickCreatePanel, type QuickCreateValues } from '../components/QuickCreatePanel';
 import { RepeatDeleteSheet, type RepeatDeleteChoice } from '../components/RepeatDeleteSheet';
 import { useToast } from '../components/Toast';
 import { InboxButton } from '../components/InboxButton';
-import { Button, IconButton, PressableScale, Segmented } from '../components/ui';
+import { Button, IconButton, Segmented } from '../components/ui';
 import { VIEW_OPTIONS, ViewMenu, type ViewMode } from '../components/ViewMenu';
 import { WebSidebar } from '../components/WebSidebar';
+import { WeekStrip } from '../components/WeekStrip';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { Event } from '../models/Event';
 import type { EventTemplate } from '../models/Template';
@@ -37,6 +39,7 @@ import type { ScreenProps } from '../navigation/types';
 import { BIRTHDAYS_CALENDAR_ID, birthdayIdOf } from '../services/birthdays';
 import { foldKey, foldOccurrences, type FoldInfo } from '../services/fold';
 import { occurrenceDayKey } from '../services/eventTimes';
+import { shareEvent } from '../services/exports';
 import { buildNewEvent } from '../services/newEvent';
 import { sameOccurrences, type Occurrence } from '../services/occurrences';
 import { confirmDeleteStamp, eventFromTemplate } from '../services/templates';
@@ -44,10 +47,11 @@ import { createStyles, fonts, radius, shadow, spacing, useTheme } from '../theme
 import { deepText } from '../utils/color';
 import { useDesktop } from '../utils/desktop';
 import { whenIdle } from '../utils/idle';
-import { dayKey, formatTime, nextRoundedHour, parseDayKey, parseTimestamp, relativeLabel, WEEK_STARTS_ON } from '../utils/dates';
+import { dayKey, formatTime, nextRoundedHour, parseDayKey, parseTimestamp, WEEK_STARTS_ON } from '../utils/dates';
 import { formatDuration } from '../utils/format';
 import { newId } from '../utils/id';
 import { endRuleBefore } from '../utils/recurrence';
+import { useStable } from '../utils/useStable';
 import { DayView } from '../views/DayView';
 import type { DraftProps, DraftRange } from '../views/draft';
 import { MonthView } from '../views/MonthView';
@@ -274,6 +278,9 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     });
   };
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  // The tapped event, kept while its sheet slides away.
+  const [peeked, setPeeked] = useState<{ occ: Occurrence; open: boolean } | null>(null);
+  const closePeek = () => setPeeked((p) => p && { ...p, open: false });
   // Folded calendars (see services/fold): the calendar/day pairs tapped open. Month always shows
   // blocks folded, since a tap there opens the day.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
@@ -645,34 +652,24 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   };
 
   const now = new Date();
-  const title =
-    mode === 'schedule'
-      ? format(shown, 'MMMM')
-      : mode === 'day'
-      ? format(shown, 'EEEE')
-      : mode === 'week'
-        ? `${format(range.start, 'MMM d')} – ${format(endOfWeek(range.start, { weekStartsOn: WEEK_STARTS_ON }), 'd')}`
-        : format(shown, 'MMMM');
-  const eyebrow =
-    mode === 'schedule'
-      ? `From ${format(shown, 'EEE, MMM d')}`
-      : mode === 'day'
-        ? format(shown, 'MMMM d, yyyy')
-        : mode === 'week'
-          ? format(range.start, 'MMMM yyyy')
-          : format(shown, 'yyyy');
+  const lastShown = mode === 'week' ? addDays(range.start, 6) : shown;
+  const firstShown = mode === 'week' ? range.start : shown;
+  // The year only when nothing on screen is in this one; two months leave no room for it otherwise.
+  const thisYear = firstShown.getFullYear() === now.getFullYear() || lastShown.getFullYear() === now.getFullYear();
+  const year = thisYear ? '' : ` ${lastShown.getFullYear()}`;
+  const title = isSameMonth(firstShown, lastShown)
+    ? `${format(firstShown, year ? 'MMM' : 'MMMM')}${year}`
+    : `${format(firstShown, 'MMM')} – ${format(lastShown, 'MMM')}${year}`;
   const showingToday =
     mode === 'day' || mode === 'schedule'
       ? isSameDay(shown, now)
       : mode === 'week'
         ? now >= range.start && now < range.end
         : isSameMonth(shown, now);
-  const viewOption = VIEW_OPTIONS.find((o) => o.value === mode)!;
-  // Hidden calendars no longer show as chips, so the view button carries a dot while any are off.
+  // Hidden calendars no longer show as chips, so the calendars button carries a dot while any are off.
   const hiddenCount =
     calendars.filter((c) => !visibleCalendarIds.includes(c.id)).length +
     (birthdays.length && !visibleCalendarIds.includes(BIRTHDAYS_CALENDAR_ID) ? 1 : 0);
-  const positionLabel = relativeLabel(mode, mode === 'week' ? range.start : shown, now);
 
   const defaultStart = (): Date => {
     if (isSameDay(cursor, new Date())) return nextRoundedHour();
@@ -685,7 +682,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     (o: Occurrence) => {
       const birthdayId = birthdayIdOf(o.event);
       if (birthdayId) navigation.navigate('BirthdayEdit', { birthdayId });
-      else navigation.navigate('EventEdit', { eventId: o.event.id, occurrenceStart: o.start.toISOString() });
+      else setPeeked({ occ: o, open: true });
     },
     [navigation],
   );
@@ -738,7 +735,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     setDraft({ title: '', location: '', calendarId: calId, ...keep, page, start, end, anchor });
   }, []);
   const closeDraft = () => setDraft(null);
-  /** Done (phones) or More options (desktop): the full editor, starting from the pill. */
+  /** Add details (phones) or More options (desktop): the full editor, starting from the pill. */
   const openDraftEditor = useCallback(() => {
     const current = slotContext.current.activeDraft;
     if (!current) return;
@@ -913,7 +910,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     const target = e.target as HTMLElement | null;
     if (e.metaKey || e.ctrlKey || e.altKey || !navigation.isFocused()) return;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    if (viewMenuOpen || monthPickerOpen || activeDraft || repeatQueue || selectionActive) return;
+    if (viewMenuOpen || monthPickerOpen || peeked?.open || activeDraft || repeatQueue || selectionActive) return;
     const key = e.key.toLowerCase();
     const go = (fn: () => void) => {
       e.preventDefault();
@@ -947,6 +944,10 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
     setDirection(target < cursor ? -1 : 1);
     setCursor(target);
   };
+  // The same functions on every render, so the bars around the calendar don't redraw with it.
+  const onChangeMode = useStable(changeMode);
+  const onAdd = useStable(() => navigation.navigate('QuickAdd', { start: defaultStart().toISOString() }));
+  const onPickDay = useStable(jumpTo);
   const weekEnd = addDays(range.start, 6);
   const desktopTitle =
     mode === 'day'
@@ -1047,7 +1048,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
             style={({ hovered }: PressableStateCallbackType & { hovered?: boolean }) => [styles.quickAdd, hovered && styles.quickAddHover]}
             accessibilityLabel="Quick add with natural language"
           >
-            <Icon name="zap" size={16} color={colors.primary} />
+            <Icon name="zap" size={16} color={colors.accentText} />
             <Text style={styles.quickAddText} numberOfLines={1}>
               Quick add…
             </Text>
@@ -1059,72 +1060,50 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           </View>
         </View>
       ) : (
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Pressable onPress={() => setMonthPickerOpen(true)} style={styles.eyebrowButton} accessibilityLabel="Choose a month">
-            <Text style={styles.eyebrow} numberOfLines={1}>
-              {eyebrow}
-            </Text>
-          </Pressable>
-          <View style={styles.headerActions}>
-            <View style={styles.navPill}>
-              <Pressable
-                onPress={() => step(-1)}
-                hitSlop={6}
-                style={({ pressed }) => [styles.navArrow, pressed && styles.navPressed]}
-                accessibilityLabel="Previous"
-              >
-                <Icon name="chevron-left" size={18} />
-              </Pressable>
-              <Pressable
-                onPress={goToday}
-                disabled={showingToday}
-                hitSlop={4}
-                style={({ pressed }) => [styles.todayPill, pressed && !showingToday && styles.navPressed]}
-                accessibilityLabel={showingToday ? positionLabel : `${positionLabel}. Go to today`}
-              >
-                <Text style={[styles.todayText, showingToday && styles.todayTextOn]} numberOfLines={1}>
-                  {positionLabel}
+        <View>
+          <View style={styles.header}>
+            <Pressable
+              onPress={() => setMonthPickerOpen(true)}
+              style={({ pressed }) => [styles.titleButton, pressed && styles.titlePressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`${title}. Choose a month`}
+            >
+              <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                {title}
+              </Text>
+              <Icon name="chevron-down" size={20} color={colors.textMuted} />
+            </Pressable>
+            <Pressable
+              onPress={goToday}
+              disabled={showingToday}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: showingToday }}
+              accessibilityLabel="Go to today"
+              style={({ pressed }) => [styles.todayTarget, pressed && styles.titlePressed]}
+            >
+              <View key={showingToday ? 'here' : 'away'} style={[styles.todayIcon, !showingToday && styles.todayIconAway]}>
+                <Text style={[styles.todayNumber, !showingToday && styles.todayNumberAway]} maxFontSizeMultiplier={1}>
+                  {now.getDate()}
                 </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => step(1)}
-                hitSlop={6}
-                style={({ pressed }) => [styles.navArrow, pressed && styles.navPressed]}
-                accessibilityLabel="Next"
-              >
-                <Icon name="chevron-right" size={18} />
-              </Pressable>
-            </View>
+              </View>
+            </Pressable>
             <InboxButton onPress={() => navigation.navigate('Inbox')} />
             <IconButton icon="search" onPress={() => navigation.navigate('HiddenEvents', { search: true })} accessibilityLabel="Search events" />
+            <View>
+              <IconButton
+                icon="layers"
+                onPress={() => setViewMenuOpen(true)}
+                accessibilityLabel={hiddenCount ? `Calendars, ${hiddenCount} hidden` : 'Calendars'}
+              />
+              {hiddenCount ? <View style={styles.hiddenDot} pointerEvents="none" /> : null}
+            </View>
             <IconButton icon="settings" onPress={() => navigation.navigate('Settings')} accessibilityLabel="Settings" />
           </View>
+          {mode === 'day' || mode === 'schedule' ? (
+            <WeekStrip day={shown} today={todayKey} getOccurrences={viewOccurrences} onSelect={onPickDay} />
+          ) : null}
         </View>
-        <View style={styles.titleRow}>
-          <Pressable
-            onPress={() => setMonthPickerOpen(true)}
-            style={({ pressed }) => [styles.titleButton, pressed && styles.titlePressed]}
-            accessibilityLabel={`${title}. Choose a month`}
-          >
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-              {title}
-            </Text>
-            <Icon name="chevron-down" size={22} color={colors.textFaint} strokeWidth={2.5} />
-          </Pressable>
-          <PressableScale
-            style={styles.viewButton}
-            scaleTo={0.94}
-            hitSlop={8}
-            onPress={() => setViewMenuOpen(true)}
-            accessibilityLabel={`${viewOption.label} view${hiddenCount ? `, ${hiddenCount} hidden` : ''}. Change view and calendars`}
-          >
-            <Icon name={viewOption.icon} size={17} />
-            <Text style={styles.viewButtonText}>{viewOption.label}</Text>
-            {hiddenCount ? <View style={styles.hiddenDot} /> : null}
-          </PressableScale>
-        </View>
-      </View>
       )}
 
       <Animated.View style={[styles.body, desktop && styles.bodyDesktop, bodyMotion]} {...swipeResponder.panHandlers}>
@@ -1152,7 +1131,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
                 </Text>
               </View>
               <Button small variant="ghost" title="Cancel" onPress={closeDraft} />
-              <Button small title="Done" onPress={openDraftEditor} />
+              <Button small title="Add details" onPress={openDraftEditor} />
             </View>
             {templates.length ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stampChips}>
@@ -1184,44 +1163,13 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         </View>
       ) : null}
       {!selectionActive && !desktop && !activeDraft ? (
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
-          <View style={[styles.dock, shadow]}>
-            <PressableScale
-              containerStyle={styles.flex}
-              style={styles.nlInput}
-              scaleTo={0.98}
-              onPress={() => navigation.navigate('QuickAdd')}
-              accessibilityLabel="Quick add with natural language"
-            >
-              <Icon name="zap" size={18} color={colors.primary} />
-              <Text style={styles.nlPlaceholder} numberOfLines={1}>
-                “Lunch with John Fri 1pm at Cafe X”
-              </Text>
-            </PressableScale>
-            <PressableScale
-              style={styles.roundButton}
-              scaleTo={0.9}
-              onPress={() => navigation.navigate('Stamp', { start: defaultStart().toISOString() })}
-              accessibilityLabel="Add from a stamp"
-            >
-              <Icon name="stamp" size={20} color={colors.onDock} />
-            </PressableScale>
-            <PressableScale
-              style={styles.fab}
-              scaleTo={0.9}
-              onPress={() => newEventAt(defaultStart())}
-              accessibilityLabel="New event"
-            >
-              <Icon name="plus" size={24} color={colors.onPrimary} strokeWidth={2.5} />
-            </PressableScale>
-          </View>
-        </View>
+        <BottomNav mode={mode} onChangeMode={onChangeMode} onAdd={onAdd} />
       ) : null}
       </View>
 
       <RepeatDeleteSheet
         item={currentRepeat}
-        color={currentRepeat ? getEffectiveColor(currentRepeat.event) : colors.primary}
+        color={currentRepeat ? getEffectiveColor(currentRepeat.event) : colors.accentText}
         position={(repeatQueue?.choices.length ?? 0) + 1}
         total={repeatQueue?.repeating.length ?? 0}
         onChoose={answerRepeat}
@@ -1231,9 +1179,28 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
       <ViewMenu
         visible={viewMenuOpen}
         onClose={() => setViewMenuOpen(false)}
-        mode={mode}
-        onChangeMode={changeMode}
         onManageCalendars={() => navigation.navigate('Calendars')}
+      />
+
+      <EventPeek
+        visible={!!peeked?.open}
+        occ={peeked?.occ ?? null}
+        calendar={peeked ? calendarsById[peeked.occ.event.calendarId] : undefined}
+        allDayTime={notificationPrefs.allDayTime}
+        onClose={closePeek}
+        onEdit={() => {
+          if (!peeked) return;
+          closePeek();
+          navigation.navigate('EventEdit', { eventId: peeked.occ.event.id, occurrenceStart: peeked.occ.start.toISOString() });
+        }}
+        onShare={() => {
+          if (peeked) void shareEvent(peeked.occ.event, calendarsById, notificationPrefs.allDayTime);
+        }}
+        onDelete={() => {
+          if (!peeked) return;
+          closePeek();
+          removeEvents([{ eventId: peeked.occ.event.id, occurrenceStart: peeked.occ.start }]);
+        }}
       />
 
       <MonthYearSheet visible={monthPickerOpen} onClose={() => setMonthPickerOpen(false)} value={cursor} onSelect={jumpToMonth} anchor={monthAnchor} />
@@ -1255,11 +1222,8 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   );
 }
 
-/** On a desktop browser the phone layout is kept to a sensible width instead of stretching edge to edge. */
-const isWeb = Platform.OS === 'web';
-
 const useStyles = createStyles((colors) => ({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.surface },
   containerDesktop: { flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: 12, minHeight: 68 },
@@ -1276,86 +1240,25 @@ const useStyles = createStyles((colors) => ({
   quickAddText: { flex: 1, fontSize: 14, color: colors.textMuted },
   quickAddKey: { fontSize: 11, fontWeight: '700', color: colors.textFaint },
   viewSwitch: { width: 290 },
-  bodyDesktop: { borderRadius: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, marginBottom: 0 },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.md },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: -spacing.md },
-  eyebrowButton: { flexShrink: 1 },
-  eyebrow: { flexShrink: 1, fontFamily: fonts.displayItalic, fontSize: 17, color: colors.primary },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  titleButton: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  titlePressed: { opacity: 0.7 },
-  viewButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  viewButtonText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  hiddenDot: { position: 'absolute', top: 2, right: 4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.bg },
-  title: { flexShrink: 1, fontFamily: fonts.displayBold, fontSize: 42, lineHeight: 50, color: colors.text, letterSpacing: -1.2 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  navPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: 2,
-  },
-  navArrow: { width: 32, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  navPressed: { backgroundColor: colors.surfaceAlt, opacity: 0.8 },
-  todayPill: { height: 32, borderRadius: 16, justifyContent: 'center', paddingHorizontal: 2 },
-  todayText: { fontSize: 13, fontWeight: '700', color: colors.primary, paddingHorizontal: 4, maxWidth: 120 },
+  bodyDesktop: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  header: { flexDirection: 'row', alignItems: 'center', height: 56, paddingLeft: spacing.lg, paddingRight: 8, gap: 2 },
+  titleButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },
+  titlePressed: { opacity: 0.6 },
+  title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 25, color: colors.text },
+  todayTarget: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  todayIcon: { width: 25, height: 25, borderRadius: 7, borderWidth: 2, borderColor: colors.text, alignItems: 'center', justifyContent: 'center' },
+  todayIconAway: { backgroundColor: colors.primary, borderColor: colors.primary },
+  todayNumber: { fontSize: 12, lineHeight: 15, fontFamily: fonts.display, color: colors.text, includeFontPadding: false },
+  todayNumberAway: { color: colors.onPrimary },
   todayTextOn: { color: colors.textFaint },
-  body: {
-    flex: 1,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 0,
-    borderColor: colors.border,
-  },
+  hiddenDot: { position: 'absolute', top: 5, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.surface },
+  body: { flex: 1, overflow: 'hidden', backgroundColor: colors.surface },
   bottomBar: { paddingHorizontal: spacing.md, paddingTop: 10, backgroundColor: colors.surface },
-  dock: {
-    ...(isWeb && { width: '100%', maxWidth: 560, alignSelf: 'center' }),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.dock,
-  },
   flex: { flex: 1 },
-  nlInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    height: 46,
-  },
-  nlPlaceholder: { flex: 1, color: colors.onDockMuted, fontSize: 14, fontFamily: fonts.displayItalic },
-  roundButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.dockButton,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fab: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   draftBar: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 14, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   draftTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   draftDay: { fontSize: 18, fontFamily: fonts.display, color: colors.text },
-  draftTime: { fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 1 },
+  draftTime: { fontSize: 14, color: colors.textMuted, marginTop: 1 },
   stampChips: { gap: 6 },
   stampChip: {
     flexDirection: 'row',

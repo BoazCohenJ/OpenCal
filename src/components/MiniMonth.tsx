@@ -123,7 +123,7 @@ const compactStyles = {
 
 const useStyles = createStyles((colors) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  nav: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.surfaceAlt },
+  nav: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   navHover: { opacity: 0.85 },
   pressed: { opacity: 0.65 },
   titleButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
@@ -132,13 +132,13 @@ const useStyles = createStyles((colors) => ({
   row: { flexDirection: 'row' },
   dow: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600', color: colors.textFaint, paddingVertical: 6 },
   cell: { flex: 1, alignItems: 'center', paddingVertical: 3 },
-  inRange: { backgroundColor: colors.primarySoft },
+  inRange: { backgroundColor: colors.surfaceAlt },
   circle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  circleToday: { backgroundColor: colors.primarySoft },
+  circleToday: { backgroundColor: colors.primary },
   circleHover: { backgroundColor: colors.surfaceAlt },
-  circleSelected: { backgroundColor: colors.primary },
+  circleSelected: { backgroundColor: colors.ink },
   dayText: { fontSize: 15, color: colors.text },
   outside: { color: colors.textFaint },
-  today: { color: colors.primary, fontWeight: '700' },
-  selectedText: { color: colors.onPrimary, fontWeight: '700' },
+  today: { color: colors.onPrimary, fontWeight: '600' },
+  selectedText: { color: colors.onInk, fontWeight: '600' },
 }));

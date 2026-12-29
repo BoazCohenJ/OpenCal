@@ -41,7 +41,6 @@ export const PauseWindowsEditor = React.memo(function PauseWindowsEditor({ value
 
   return (
     <View style={styles.container}>
-      {sorted.length === 0 ? <Text style={styles.empty}>No pauses.</Text> : null}
       {sorted.map((w) => {
         const status = w.endDate < today ? 'Past' : w.startDate <= today ? 'Active now' : 'Upcoming';
         return (
@@ -49,7 +48,7 @@ export const PauseWindowsEditor = React.memo(function PauseWindowsEditor({ value
             <Icon name="pause" size={16} color={colors.textMuted} />
             <View style={styles.itemBody}>
               <Text style={styles.itemText}>{formatPauseWindow(w)}</Text>
-              <Text style={[styles.status, status === 'Active now' && { color: colors.primary }]}>{status}</Text>
+              <Text style={[styles.status, status === 'Active now' && { color: colors.accentText }]}>{status}</Text>
             </View>
             <Pressable
               hitSlop={10}
@@ -89,7 +88,6 @@ export const PauseWindowsEditor = React.memo(function PauseWindowsEditor({ value
 
 const useStyles = createStyles((colors) => ({
   container: { padding: 16, gap: 10 },
-  empty: { fontSize: 14, color: colors.textMuted },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

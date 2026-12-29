@@ -161,7 +161,7 @@ export function InboxScreen({ navigation }: ScreenProps<'Inbox'>) {
             <Button title="Try again" onPress={load} style={styles.emptyButton} />
           </EmptyState>
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.accentText} />
         )}
       </View>
     );
@@ -190,7 +190,7 @@ export function InboxScreen({ navigation }: ScreenProps<'Inbox'>) {
         return (
           <View style={styles.card}>
             <View style={styles.cardTop}>
-              <Icon name="sparkles" size={15} color={colors.primary} />
+              <Icon name="sparkles" size={15} color={colors.accentText} />
               <Text style={styles.ago}>{formatDistanceToNow(change.at, { addSuffix: true })}</Text>
             </View>
             <Text style={styles.summary}>{change.summary}</Text>

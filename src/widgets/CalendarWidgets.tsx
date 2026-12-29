@@ -31,7 +31,7 @@ export interface WidgetProps {
 const dayHeading = (day: Date, now: Date): string => {
   const n = differenceInCalendarDays(day, now);
   const name = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : format(day, 'EEEE');
-  return `${name} · ${format(day, 'MMM d')}`.toUpperCase();
+  return `${name} · ${format(day, 'MMM d')}`;
 };
 
 export const SCHEDULE_DAYS = 14;
@@ -47,7 +47,7 @@ export function ScheduleWidget({ c, now, width, occurrences }: WidgetProps) {
     if (!upcoming.length) return;
     items.push(
       <FlexWidget key={`h${i}`} style={{ width: 'match_parent', paddingTop: items.length ? 8 : 0, paddingBottom: 4 }} {...open(links.view('day', day))}>
-        <TextWidget text={dayHeading(day, now)} style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.08, color: i === 0 ? c.primary : c.textMuted }} />
+        <TextWidget text={dayHeading(day, now)} style={{ fontSize: 13, fontFamily: widgetFonts.medium, color: i === 0 ? c.accentText : c.textMuted }} />
       </FlexWidget>,
     );
     for (const o of upcoming) {
@@ -88,7 +88,7 @@ export function DayWidget({ c, now, width, height, occurrences }: WidgetProps) {
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} {...open(links.view('day', now))}>
           <TextWidget text={format(now, 'd')} style={{ fontFamily: widgetFonts.displayBold, fontSize: 38, color: c.text }} />
           <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>
-            <TextWidget text={format(now, 'EEEE')} maxLines={1} style={{ fontFamily: widgetFonts.displayItalic, fontSize: 14, color: c.primary }} />
+            <TextWidget text={format(now, 'EEEE')} maxLines={1} style={{ fontFamily: widgetFonts.medium, fontSize: 14, color: c.textMuted }} />
             <TextWidget text={format(now, compact ? 'MMM' : 'MMMM')} maxLines={1} style={{ fontSize: 13, fontWeight: '600', color: c.textMuted }} />
           </FlexWidget>
         </FlexWidget>
@@ -103,7 +103,7 @@ export function DayWidget({ c, now, width, height, occurrences }: WidgetProps) {
             text={`${done} earlier today`}
             maxLines={1}
             truncate="END"
-            style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.08, color: c.textFaint }}
+            style={{ fontSize: 13, fontFamily: widgetFonts.medium, color: c.textFaint }}
           />
         </FlexWidget>
       ) : null}
@@ -194,10 +194,10 @@ export function WeekWidget({ c, now, height, occurrences, weekStart, page }: Wid
                 backgroundColor: isToday ? c.primarySoft : c.surface,
               }}
             >
-              <TextWidget text={format(day, 'EEEEE')} style={{ fontSize: 10, fontWeight: '700', color: isToday ? c.primary : c.textMuted }} />
+              <TextWidget text={format(day, 'EEEEE')} style={{ fontSize: 10, fontWeight: '700', color: isToday ? c.accentText : c.textMuted }} />
               <TextWidget
                 text={format(day, 'd')}
-                style={{ fontFamily: widgetFonts.displayBold, fontSize: 17, color: isToday ? c.primary : c.text, marginBottom: 2 }}
+                style={{ fontFamily: widgetFonts.displayBold, fontSize: 17, color: isToday ? c.accentText : c.text, marginBottom: 2 }}
               />
               {shown.map((o) => (
                 <MiniPill key={o.key} c={c} o={o} />

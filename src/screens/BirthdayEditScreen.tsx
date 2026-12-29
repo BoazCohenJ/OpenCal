@@ -79,7 +79,7 @@ export function BirthdayEditScreen({ navigation, route }: ScreenProps<'BirthdayE
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: existing ? 'Edit Birthday' : 'New Birthday',
+      title: existing ? 'Edit birthday' : 'New birthday',
       headerRight: () => <HeaderButton title="Save" bold onPress={() => saveRef.current()} />,
     });
   }, [navigation, existing]);
@@ -202,9 +202,9 @@ const useStyles = createStyles((colors) => ({
   monthCell: { width: '25%', padding: 3 },
   dayCell: { width: `${100 / 7}%`, padding: 3 },
   chip: { height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
-  chipSelected: { backgroundColor: colors.primary },
+  chipSelected: { backgroundColor: colors.ink },
   chipText: { fontSize: 15, fontWeight: '600', color: colors.text },
-  chipTextSelected: { color: colors.onPrimary, fontWeight: '800' },
+  chipTextSelected: { color: colors.onInk },
   pressed: { opacity: 0.7 },
   yearInput: { maxWidth: 160 },
   hint: { fontSize: 13, color: colors.textMuted },

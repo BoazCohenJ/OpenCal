@@ -10,8 +10,8 @@ import { EventGlyph, eventIconKey } from './Icon';
 export const SPAN_BAR_HEIGHT = 17;
 export const SPAN_LANE_HEIGHT = SPAN_BAR_HEIGHT + 2;
 /** The small size the month grid uses to fit more rows into a cell. */
-export const COMPACT_BAR_HEIGHT = 14;
-export const COMPACT_LANE_HEIGHT = COMPACT_BAR_HEIGHT + 1;
+export const COMPACT_BAR_HEIGHT = 16;
+export const COMPACT_LANE_HEIGHT = COMPACT_BAR_HEIGHT + 2;
 /** Compact bars and pills have a fixed height, so their text follows a large system font only this far. */
 export const COMPACT_MAX_SCALE = 1.15;
 /** The month grid's bars on a desktop browser, where there is room for readable text. */
@@ -79,8 +79,8 @@ function sameBar(a: SpanBarProps, b: SpanBarProps): boolean {
 const useStyles = createStyles(() => ({
   bar: { height: SPAN_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 4, overflow: 'hidden' },
   barCompact: { height: COMPACT_BAR_HEIGHT, paddingHorizontal: 3, gap: 2 },
-  text: { flex: 1, fontSize: 10.5, fontWeight: '600' },
-  textCompact: { fontSize: 9.5, lineHeight: 12 },
+  text: { flex: 1, fontSize: 11, fontWeight: '500' },
+  textCompact: { fontSize: 10, lineHeight: 13 },
   barBig: { height: DESKTOP_BAR_HEIGHT, paddingHorizontal: 6, gap: 4 },
   textBig: { fontSize: 12, lineHeight: 15 },
 }));

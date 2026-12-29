@@ -171,7 +171,7 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  cellActive: { borderColor: colors.primary },
+  cellActive: { borderColor: colors.accentText },
   legacy: { fontSize: 22 },
   emojiButton: {
     width: '100%',
@@ -204,7 +204,7 @@ const useStyles = createStyles((colors) => ({
   },
   layerHidden: { display: 'none' },
   emojiScroll: { maxHeight: 360, marginTop: spacing.sm },
-  groupTitle: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textMuted, paddingVertical: spacing.sm },
+  groupTitle: { fontSize: 14, fontWeight: '500', color: colors.textMuted, paddingVertical: spacing.sm },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   emojiText: { fontSize: 26 },

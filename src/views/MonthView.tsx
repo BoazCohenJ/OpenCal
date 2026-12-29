@@ -12,7 +12,7 @@ import { useDesktop } from '../utils/desktop';
 import { isAllDayLike, layoutSpans } from './layout';
 
 // Vertical space above the first pill in a cell (padding, day number, margin), and the height of one pill row.
-const CELL_HEAD = 23;
+const CELL_HEAD = 28;
 const CELL_HEAD_DESKTOP = 31;
 const DEFAULT_CAPACITY = 3;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
@@ -70,7 +70,7 @@ const DayCell = React.memo(
         {/* Events here are only a preview: a tap anywhere in the cell opens the day. */}
         <View style={[styles.events, { marginTop: barsHeight }]} pointerEvents="none">
           {list.slice(0, shown).map((o, i) => (
-            <EventPill key={i} occ={o} compact />
+            <EventPill key={i} occ={o} variant="soft" compact />
           ))}
           {more > 0 ? (
             <Text numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.more, desktop && { fontSize: 11, lineHeight: 19 }]}>
@@ -234,24 +234,24 @@ export const MonthView = React.memo(function MonthView({
 
 const useStyles = createStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
-  weekdays: { flexDirection: 'row', paddingTop: 12, paddingBottom: 8 },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: colors.textFaint, letterSpacing: 1 },
-  weekdayWeekend: { color: colors.primary, opacity: 0.7 },
+  weekdays: { flexDirection: 'row', paddingTop: 4, paddingBottom: 8 },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '500', color: colors.textMuted },
+  weekdayWeekend: { color: colors.textFaint },
   week: { flex: 1, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   cell: { flex: 1, paddingHorizontal: 2, paddingTop: 2, overflow: 'hidden' },
   cellWeekend: { backgroundColor: colors.weekend },
-  cellPressed: { backgroundColor: colors.primarySoft },
+  cellPressed: { backgroundColor: colors.surfaceAlt },
   cellHover: { backgroundColor: colors.surfaceAlt },
   // minWidth, not width: two digits in a large system font are wider than the circle.
-  dayBadge: { alignSelf: 'center', minWidth: 20, height: 20, paddingHorizontal: 2, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
-  dayBadgeDesktop: { alignSelf: 'flex-start', minWidth: 24, height: 24, borderRadius: 12, marginLeft: 4, marginTop: 2, marginBottom: 2 },
+  dayBadge: { alignSelf: 'center', minWidth: 24, height: 24, paddingHorizontal: 2, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+  dayBadgeDesktop: { alignSelf: 'flex-start', minWidth: 24, height: 24, marginLeft: 4, marginTop: 2, marginBottom: 2 },
   dayTextDesktop: { fontSize: 13 },
   dayBadgeToday: { backgroundColor: colors.primary },
-  dayText: { fontSize: 12, fontFamily: fonts.display, color: colors.text },
+  dayText: { fontSize: 13, fontFamily: fonts.medium, color: colors.text },
   dayTextOutside: { color: colors.textFaint, opacity: 0.6 },
   dayTextToday: { color: colors.onPrimary },
-  events: { gap: 1 },
-  // Below the day number (2 padding + 20 badge + 1 margin).
-  spans: { position: 'absolute', top: 23, left: 1, right: 1 },
-  more: { fontSize: 9.5, lineHeight: 14, color: colors.textMuted, fontWeight: '700', paddingLeft: 3 },
+  events: { gap: 2 },
+  // Below the day number (2 padding + 24 badge + 1 margin, and a little air).
+  spans: { position: 'absolute', top: 28, left: 1, right: 1 },
+  more: { fontSize: 10, lineHeight: 16, color: colors.textMuted, fontWeight: '500', paddingLeft: 3 },
 }));

@@ -133,7 +133,7 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
               onPress={() => navigation.navigate('FocusEdit', { windowId: w.id })}
             >
               <View style={[styles.windowIcon, w.kind === 'dnd' && styles.windowIconDnd]}>
-                <Icon name={w.kind === 'dnd' ? 'bell-off' : 'moon'} size={16} color={w.kind === 'dnd' ? colors.onPrimary : colors.primary} />
+                <Icon name={w.kind === 'dnd' ? 'bell-off' : 'moon'} size={16} color={w.kind === 'dnd' ? colors.onPrimary : colors.accentText} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.windowTitle}>{w.label || (w.kind === 'dnd' ? 'Do Not Disturb' : 'Quiet')}</Text>
@@ -312,7 +312,7 @@ function StatusCard({
   return (
     <View style={[styles.status, tone === 'warn' && styles.statusWarn]}>
       <View style={[styles.statusIcon, tone === 'warn' && styles.statusIconWarn]}>
-        <Icon name={icon} size={20} color={tone === 'warn' ? colors.primary : colors.onPrimary} />
+        <Icon name={icon} size={20} color={tone === 'warn' ? colors.accentText : colors.onPrimary} />
       </View>
       <View style={styles.flex}>
         <Text style={[styles.statusTitle, tone === 'ok' && styles.statusTitleOk]}>{title}</Text>

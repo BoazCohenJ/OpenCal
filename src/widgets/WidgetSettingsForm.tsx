@@ -115,7 +115,7 @@ export function WidgetSettingsForm({
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
-  kicker: { fontFamily: fonts.displayItalic, fontSize: 16, color: colors.primary },
+  kicker: { fontFamily: fonts.medium, fontSize: 16, color: colors.accentText },
   title: { fontFamily: fonts.displayBold, fontSize: 32, color: colors.text, marginTop: 2 },
   lead: { fontSize: 14, color: colors.textMuted, marginTop: spacing.sm, marginBottom: spacing.lg, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: spacing.lg },

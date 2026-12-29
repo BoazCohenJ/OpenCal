@@ -66,7 +66,7 @@ export const TagEditor = React.memo(function TagEditor({
           {value.map((t) => (
             <Pressable key={t} style={styles.tag} onPress={() => onChange(value.filter((x) => x !== t))} accessibilityLabel={`Remove tag ${t}`}>
               <Text style={styles.tagText}>#{t}</Text>
-              <Icon name="x" size={12} color={colors.primary} strokeWidth={2.5} />
+              <Icon name="x" size={12} color={colors.accentText} strokeWidth={2.5} />
             </Pressable>
           ))}
         </View>
@@ -100,10 +100,10 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceAlt,
     borderRadius: radius.pill,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
-  tagText: { color: colors.primary, fontWeight: '600', fontSize: 14 },
+  tagText: { color: colors.accentText, fontWeight: '600', fontSize: 14 },
 }));

@@ -70,7 +70,7 @@ export function TemplateEditScreen({ navigation, route }: ScreenProps<'TemplateE
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: existing ? 'Edit Stamp' : 'New Stamp',
+      title: existing ? 'Edit stamp' : 'New stamp',
       headerRight: () => <HeaderButton title="Save" bold onPress={() => saveRef.current()} />,
     });
   }, [navigation, existing]);

@@ -19,7 +19,7 @@ import { newId } from '../utils/id';
 import { animateNextLayout } from '../utils/motion';
 
 const FOLD_INFO =
-  'Back-to-back events show as one block named after this calendar. Good for a school day of lessons or a day of meetings. Tap a block to see its events, or use Show all events in the View menu. Reminders still come for every event.';
+  'Back-to-back events show as one block named after this calendar. Good for a school day of lessons or a day of meetings. Tap a block to see its events, or use Show all events under Calendars. Reminders still come for every event.';
 
 /** Gap choices for joining events into one folded block, in minutes. */
 const FOLD_GAPS = ['15', '30', '60', '120'] as const;
@@ -101,7 +101,7 @@ export function CalendarEditScreen({ navigation, route }: ScreenProps<'CalendarE
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: existing ? 'Edit Calendar' : route.params?.subscribe ? 'Subscribe' : 'New Calendar',
+      title: existing ? 'Edit calendar' : route.params?.subscribe ? 'Subscribe' : 'New calendar',
       headerRight: () => <HeaderButton title="Save" bold onPress={() => saveRef.current()} />,
     });
   }, [navigation, existing, route.params?.subscribe]);

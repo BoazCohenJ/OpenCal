@@ -1,6 +1,6 @@
 import { format, startOfMonth } from 'date-fns';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { createStyles, fonts, radius, useTheme } from '../theme';
 import { Icon } from './Icon';
 import { MiniMonth } from './MiniMonth';
@@ -66,14 +66,14 @@ export function TimePicker({ value, onChange }: { value: Date; onChange: (d: Dat
         </View>
       </View>
 
-      <Text style={styles.gridLabel}>HOUR</Text>
+      <Text style={styles.gridLabel}>Hour</Text>
       <View style={styles.grid}>
         {HOURS_12.map((h) => (
           <GridCell key={h} label={String(h)} active={h === h12} onPress={() => set(h, minute, pm)} />
         ))}
       </View>
 
-      <Text style={styles.gridLabel}>MINUTE</Text>
+      <Text style={styles.gridLabel}>Minute</Text>
       <View style={styles.grid}>
         {MINUTES.map((m) => (
           <GridCell
@@ -116,7 +116,6 @@ export const DateTimeField = React.memo(function DateTimeField({
   mode?: 'date' | 'datetime';
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
   const [month, setMonth] = useState(startOfMonth(value));
   const [pickingMonth, setPickingMonth] = useState(false);
@@ -140,15 +139,13 @@ export const DateTimeField = React.memo(function DateTimeField({
           setOpen('date');
         }}
       >
-        <Icon name="calendar" size={15} color={colors.textMuted} />
-        <Text style={styles.pillText}>{format(value, 'EEE, MMM d, yyyy')}</Text>
+        <Text style={styles.pillText}>{format(value, value.getFullYear() === thisYear ? 'EEE, MMM d' : 'MMM d, yyyy')}</Text>
       </Pressable>
       {mode === 'datetime' ? (
         <Pressable
           style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.pill, hovered && styles.pillHover, pressed && styles.pressed]}
           onPress={() => setOpen('time')}
         >
-          <Icon name="clock" size={15} color={colors.textMuted} />
           <Text style={styles.pillText}>{format(value, 'h:mm a')}</Text>
         </Pressable>
       ) : null}
@@ -221,13 +218,13 @@ export function OptionalDateButton({
           setOpen(true);
         }}
       >
-        <Icon name="calendar" size={14} color={value ? colors.primary : colors.textMuted} />
+        <Icon name="calendar" size={14} color={value ? colors.accentText : colors.textMuted} />
         <Text style={[styles.pillText, value && styles.pillTextActive]}>
           {label}: {value ? format(value, 'MMM d, yyyy') : 'Any'}
         </Text>
         {value ? (
           <Pressable onPress={() => onChange(null)} hitSlop={10} accessibilityLabel={`Clear ${label}`}>
-            <Icon name="x" size={13} color={colors.primary} strokeWidth={2.5} />
+            <Icon name="x" size={13} color={colors.accentText} strokeWidth={2.5} />
           </Pressable>
         ) : null}
       </Pressable>
@@ -281,17 +278,17 @@ const useStyles = createStyles((colors) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: colors.bg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 10,
     paddingVertical: 9,
     paddingHorizontal: 12,
   },
   pillHover: { backgroundColor: colors.surfaceAlt },
-  pillActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  pillActive: { borderColor: colors.accentText },
   pillText: { fontSize: 15, color: colors.text, fontWeight: '500' },
-  pillTextActive: { color: colors.primary },
+  pillTextActive: { color: colors.accentText },
   pressed: { opacity: 0.7 },
   timePicker: { alignSelf: 'center', width: '100%', maxWidth: 420, gap: 8, paddingBottom: 4 },
   readout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 6 },
@@ -301,7 +298,7 @@ const useStyles = createStyles((colors) => ({
   meridiemActive: { backgroundColor: colors.ink },
   meridiemText: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
   meridiemTextActive: { color: colors.onInk },
-  gridLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.textMuted, marginTop: 6 },
+  gridLabel: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: {
     flexBasis: '15%',
@@ -312,13 +309,13 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
     backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
   },
-  cellNear: { borderColor: colors.primary, borderStyle: 'dashed' },
-  cellActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  cellNear: { borderColor: colors.accentText },
+  cellActive: { backgroundColor: colors.ink },
   cellText: { fontSize: 16, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] },
-  cellTextActive: { color: colors.onPrimary, fontWeight: '800' },
+  cellTextActive: { color: colors.onInk },
   nudges: { flexDirection: 'row', gap: 6, marginTop: 8 },
-  nudge: { flex: 1, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: 'center' },
-  nudgeText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  nudge: { flex: 1, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center' },
+  nudgeText: { fontSize: 13, fontWeight: '700', color: colors.accentText },
 }));

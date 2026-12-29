@@ -1,0 +1,7 @@
+New look:
+- Views moved to a bar at the bottom, next to a button for adding events
+- A week strip above Day and Schedule: tap a day, swipe for another week
+- Tapping an event shows its details first, with Edit, Share and Delete
+- New event reads what you type and shows the result as you go; stamps are there too
+- Shorter event editor and reordered settings
+- New colors, font and icon, in light and dark

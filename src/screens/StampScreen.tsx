@@ -1,6 +1,6 @@
 import { addDays, addMinutes, endOfDay, format } from 'date-fns';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { DateTimeField } from '../components/DateTimeField';
 import { EventGlyph, Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
@@ -52,7 +52,7 @@ export function StampScreen({ navigation, route }: ScreenProps<'Stamp'>) {
                   onLongPress={() => void confirmDeleteStamp(t, deleteTemplate)}
                   delayLongPress={400}
                   accessibilityHint="Long-press to delete this stamp"
-                  style={({ pressed }) => [styles.card, { borderLeftColor: color }, pressed && { opacity: 0.8 }]}
+                  style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
                 >
                   <View style={[styles.cardGlyph, { backgroundColor: softBg(color) }]}>
                     <EventGlyph value={t.emoji} fallback="event" size={20} color={deepText(color)} />
@@ -96,7 +96,7 @@ export function StampScreen({ navigation, route }: ScreenProps<'Stamp'>) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={[styles.preview, { borderLeftColor: color }]}>
+      <View style={styles.preview}>
         <View style={[styles.previewGlyph, { backgroundColor: softBg(color) }]}>
           <EventGlyph value={template.emoji} fallback="event" size={26} color={deepText(color)} />
         </View>
@@ -151,9 +151,6 @@ const useStyles = createStyles((colors) => ({
     gap: 12,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderLeftWidth: 5,
     padding: 14,
     marginBottom: 10,
   },
@@ -163,9 +160,6 @@ const useStyles = createStyles((colors) => ({
   preview: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderLeftWidth: 6,
     padding: 18,
     gap: 8,
     marginBottom: spacing.lg,

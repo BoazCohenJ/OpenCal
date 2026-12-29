@@ -4,9 +4,9 @@ import { Pressable, SectionList, Text, View } from 'react-native';
 import { EventGlyph, eventIconKey, Icon } from '../components/Icon';
 import { foldOf, inFoldOf, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
-import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
-import { deepText, softBg } from '../utils/color';
-import { dayKey, formatFullDay, formatMonthYear, formatTime, formatWeekdayFull } from '../utils/dates';
+import { createStyles, fonts, radius, spacing } from '../theme';
+import { deepText, readableOn, softBg } from '../utils/color';
+import { dayKey, formatFullDay, formatMonthYear, formatTime } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 
 const PAGE_DAYS = 60;
@@ -67,7 +67,6 @@ const ScheduleRow = React.memo(function ScheduleRow({
   onToggleFold: (fold: FoldInfo) => void;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const allDay = o.event.isAllDay;
   const fold = foldOf(o);
   if (fold) {
@@ -78,77 +77,64 @@ const ScheduleRow = React.memo(function ScheduleRow({
         onPress={() => onToggleFold(fold)}
         accessibilityRole="button"
         accessibilityLabel={`${o.event.title}, ${count} events. ${extra}`}
-        style={({ pressed }) => [
-          styles.item,
-          styles.foldItem,
-          { backgroundColor: softBg(o.color), borderColor: o.color },
-          past && styles.past,
-          pressed && styles.pressed,
-        ]}
+        style={({ pressed }) => [styles.item, past && styles.past, pressed && styles.pressed]}
       >
         <View style={styles.time}>
           <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
           <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
         </View>
-        <View style={[styles.bar, { backgroundColor: o.color }]} />
-        <View style={styles.body}>
-          <Text style={[styles.title, { color: deepText(o.color) }]} numberOfLines={1}>
-            {o.event.title}
-          </Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {count} events · {extra}
-          </Text>
-        </View>
-        <View style={styles.foldIcon}>
-          <Icon name={fold.expanded ? 'chevron-up' : 'chevron-down'} size={18} color={deepText(o.color)} />
+        <View style={[styles.block, styles.foldBlock, { backgroundColor: softBg(o.color), borderColor: o.color }]}>
+          <View style={styles.body}>
+            <Text style={[styles.title, { color: deepText(o.color) }]} numberOfLines={1}>
+              {o.event.title}
+            </Text>
+            <Text style={[styles.meta, { color: deepText(o.color) }]} numberOfLines={1}>
+              {count} events · {extra}
+            </Text>
+          </View>
+          <View style={styles.foldIcon}>
+            <Icon name={fold.expanded ? 'chevron-up' : 'chevron-down'} size={18} color={deepText(o.color)} />
+          </View>
         </View>
       </Pressable>
     );
   }
+  // Solid for all day and for what is on right now, a tint for the rest, like the other views.
+  const solid = allDay || live;
+  const ink = solid ? readableOn(o.color) : deepText(o.color);
   return (
     <Pressable
       onPress={() => onPressEvent(o)}
+      accessibilityRole="button"
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.item,
-        live && styles.liveItem,
-        inFoldOf(o) && [styles.inFold, { borderLeftColor: o.color }],
+        inFoldOf(o) && styles.inFold,
         past && styles.past,
-        hovered && styles.itemHover,
-        pressed && styles.pressed,
+        (hovered || pressed) && styles.pressed,
       ]}
     >
       <View style={styles.time}>
         {allDay ? (
-          <Text style={styles.timeMain} numberOfLines={1}>All day</Text>
+          <Text style={styles.timeSub} numberOfLines={1}>All day</Text>
         ) : (
           <>
             <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
-            <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
+            <Text style={styles.timeSub} numberOfLines={1}>{live ? `to ${formatTime(o.end)}` : formatTime(o.end)}</Text>
           </>
         )}
       </View>
-      <View style={[styles.bar, { backgroundColor: o.color }]} />
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          {eventIconKey(o.event.emoji) ? <EventGlyph value={o.event.emoji} size={15} color={o.color} /> : null}
-          <Text style={styles.title} numberOfLines={1}>
+      <View style={[styles.block, allDay && styles.blockAllDay, { backgroundColor: solid ? o.color : softBg(o.color) }]}>
+        {eventIconKey(o.event.emoji) ? <EventGlyph value={o.event.emoji} size={18} color={ink} /> : null}
+        <View style={styles.body}>
+          <Text style={[styles.title, { color: ink }]} numberOfLines={2}>
             {eventLabel(o.event)}
           </Text>
-          {live ? (
-            <View style={styles.liveBadge}>
-              <Text style={styles.liveBadgeText}>NOW</Text>
-            </View>
-          ) : null}
-          {o.event.recurrenceRule ? <Icon name="repeat" size={12} color={colors.textFaint} /> : null}
-        </View>
-        {o.event.location ? (
-          <View style={styles.metaRow}>
-            <Icon name="map-pin" size={12} color={colors.textMuted} />
-            <Text style={styles.meta} numberOfLines={1}>
+          {o.event.location ? (
+            <Text style={[styles.meta, { color: ink }]} numberOfLines={1}>
               {o.event.location}
             </Text>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -228,7 +214,7 @@ export const ScheduleView = React.memo(function ScheduleView({
         const isToday = isSameDay(section.day, now);
         return (
           <View>
-            {section.newMonth ? <Text style={styles.month}>{formatMonthYear(section.day)}</Text> : null}
+            {section.newMonth && !isSameMonth(section.day, fromMs) ? <Text style={styles.month}>{formatMonthYear(section.day)}</Text> : null}
             <Pressable
               onPress={() => onPressDay(section.day)}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
@@ -238,12 +224,12 @@ export const ScheduleView = React.memo(function ScheduleView({
               ]}
               accessibilityLabel={`Open ${formatFullDay(section.day)}`}
             >
-              <View style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
-                <Text style={[styles.dateNum, isToday && styles.dateNumToday]}>{section.day.getDate()}</Text>
-              </View>
-              <Text style={[styles.weekday, isToday && styles.weekdayToday]}>
-                {isToday ? 'Today' : formatWeekdayFull(section.day)}
-              </Text>
+              <Text style={styles.dayTitle}>{format(section.day, 'EEEE d')}</Text>
+              {isToday ? (
+                <View style={styles.today}>
+                  <Text style={styles.todayText}>Today</Text>
+                </View>
+              ) : null}
               {section.data.length === 0 ? <Text style={styles.nothing}>Nothing planned</Text> : null}
             </Pressable>
           </View>
@@ -264,53 +250,28 @@ export const ScheduleView = React.memo(function ScheduleView({
 });
 
 const useStyles = createStyles((colors) => ({
-  content: { paddingHorizontal: spacing.lg, paddingBottom: 32, paddingTop: 4 },
-  month: {
-    fontFamily: fonts.display,
-    fontSize: 22,
-    color: colors.text,
-    marginTop: spacing.lg,
-    marginBottom: 2,
-  },
-  dayHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingBottom: 6, borderRadius: radius.sm },
+  content: { paddingHorizontal: spacing.lg, paddingBottom: 32 },
+  month: { fontFamily: fonts.display, fontSize: 25, color: colors.text, marginTop: 28 },
+  dayHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingTop: 12, paddingBottom: 4, borderRadius: radius.sm },
   dayHeaderHover: { backgroundColor: colors.surfaceAlt },
-  dateBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
-  dateBadgeToday: { backgroundColor: colors.primary },
-  dateNum: { fontFamily: fonts.display, fontSize: 16, color: colors.text },
-  dateNumToday: { color: colors.onPrimary },
-  weekday: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: colors.textMuted, textTransform: 'uppercase' },
-  weekdayToday: { color: colors.primary },
-  nothing: { fontSize: 13, color: colors.textFaint, marginLeft: 'auto' },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 10,
-    marginLeft: 44,
-    marginBottom: 6,
-    paddingVertical: 10,
-    paddingRight: 12,
-    paddingLeft: 10,
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-  },
-  itemHover: { backgroundColor: colors.surfaceAlt },
-  liveItem: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  liveBadge: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1.5 },
-  liveBadgeText: { fontSize: 10, fontWeight: '800', color: colors.onPrimary, letterSpacing: 0.5 },
-  past: { opacity: 0.5 },
-  foldItem: { borderWidth: 1.5 },
-  foldIcon: { justifyContent: 'center' },
-  // Events drawn on a block hang off it, indented, like a branch.
-  inFold: { marginLeft: 62, borderLeftWidth: 2 },
+  dayTitle: { fontFamily: fonts.display, fontSize: 17, color: colors.text },
+  today: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  todayText: { fontSize: 13, fontFamily: fonts.medium, color: colors.onPrimary },
+  nothing: { fontSize: 14, color: colors.textMuted, marginLeft: 'auto' },
+  item: { flexDirection: 'row', gap: 10, marginBottom: 6 },
+  past: { opacity: 0.6 },
   pressed: { opacity: 0.7 },
-  time: { width: 64 },
-  timeMain: { fontSize: 13, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  timeSub: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
-  bar: { width: 3, borderRadius: 2 },
-  body: { flex: 1, justifyContent: 'center', gap: 3 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: colors.text },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  meta: { flexShrink: 1, fontSize: 13, color: colors.textMuted },
-  footer: { textAlign: 'center', fontSize: 12, color: colors.textFaint, paddingVertical: spacing.lg },
+  time: { width: 66, paddingTop: 10 },
+  timeMain: { fontSize: 14, fontWeight: '500', color: colors.text, fontVariant: ['tabular-nums'] },
+  timeSub: { fontSize: 13, color: colors.textMuted, marginTop: 1, fontVariant: ['tabular-nums'] },
+  block: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 9 },
+  blockAllDay: { minHeight: 38, paddingVertical: 7 },
+  foldBlock: { borderWidth: 1.5 },
+  foldIcon: { justifyContent: 'center' },
+  // Events of an unfolded block, indented under it.
+  inFold: { marginLeft: 20 },
+  body: { flex: 1, gap: 2 },
+  title: { fontSize: 16, fontWeight: '500' },
+  meta: { fontSize: 14, fontFamily: fonts.regular, opacity: 0.85 },
+  footer: { textAlign: 'center', fontSize: 13, color: colors.textFaint, paddingVertical: spacing.lg },
 }));

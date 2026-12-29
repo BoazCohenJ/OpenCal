@@ -3,8 +3,8 @@
 // Usage (sharp isn't a project dependency):  npm i --no-save sharp && node scripts/make-logo.js [outDir] [--preview]
 // Writes to assets/ by default. Icons and the splash are native: bump app.json "version" and rebuild after changing them.
 // The in-app mark (src/components/Logo.tsx) mirrors this geometry.
-// Concept: a cream calendar page with an ink binding strip and two rings; the date circled in
-// tomato pen is both "today" and the O of OpenCal.
+// Concept: an ink calendar page with a binding line and two rings on signal yellow; the date circled
+// in pen is both "today" and the O of OpenCal.
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
@@ -12,10 +12,8 @@ const sharp = require('sharp');
 const args = process.argv.slice(2);
 const OUT = args.find((a) => !a.startsWith('--')) ?? path.join(__dirname, '..', 'assets');
 const PREVIEW = args.includes('--preview');
-const TOMATO = '#E2553A';
-const TOMATO_DEEP = '#C9432B';
-const CREAM = '#FFFCF7';
-const INK = '#221D17';
+const YELLOW = '#FFC91F';
+const INK = '#101317';
 
 /**
  * A pen-circled date: one stroke that loops ~1.1 turns while drifting outward, so its ends
@@ -35,7 +33,7 @@ function openRing(cx, cy, r) {
 }
 
 /** The mark (page + rings + circled date) in a 1000×1000 box, centered, ~720 wide. */
-function mark({ page = CREAM, ink = INK, dot = TOMATO, mono = false } = {}) {
+function mark({ mono = false } = {}) {
   const x = 140, y = 190, w = 720, h = 690, r = 120, band = 180;
   const ringW = 64, ringH = 150, ringY = y - 70;
   const cx = 500, cy = y + band + (h - band) / 2, cr = 138, stroke = 56;
@@ -51,26 +49,16 @@ function mark({ page = CREAM, ink = INK, dot = TOMATO, mono = false } = {}) {
       <rect x="${670 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="#fff"/>`;
   }
   return `
-    <defs>
-      <clipPath id="page"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
-      <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
-        <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#3A1A10" flood-opacity="0.28"/>
-      </filter>
-    </defs>
-    <g filter="url(#lift)">
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${page}"/>
-    </g>
-    <g clip-path="url(#page)">
-      <rect x="${x}" y="${y}" width="${w}" height="${band}" fill="${ink}"/>
-    </g>
-    <rect x="${330 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${page}" stroke="${ink}" stroke-width="22"/>
-    <rect x="${670 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${page}" stroke="${ink}" stroke-width="22"/>
-    <path d="${ring}" fill="none" stroke="${dot}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${INK}"/>
+    <rect x="${330 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${INK}"/>
+    <rect x="${670 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${INK}"/>
+    <rect x="${x}" y="${y + band - 20}" width="${w}" height="24" fill="${YELLOW}"/>
+    <path d="${ring}" fill="none" stroke="${YELLOW}" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
-const bg = `<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-  <stop offset="0" stop-color="${TOMATO}"/><stop offset="1" stop-color="${TOMATO_DEEP}"/></linearGradient></defs>
-  <rect width="1000" height="1000" fill="url(#bg)"/>`;
+const bg = `<rect width="1000" height="1000" fill="${YELLOW}"/>`;
+/** The app icon as a rounded tile, for where nothing else rounds it. */
+const tile = `<rect width="1000" height="1000" rx="224" fill="${YELLOW}"/><g transform="translate(100 100) scale(0.8)">${mark()}</g>`;
 
 /** Wraps content; `scale` shrinks the mark around the centre (adaptive icon safe zone). */
 const svg = (inner, { scale = 1, background = '' } = {}) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
@@ -79,17 +67,17 @@ const svg = (inner, { scale = 1, background = '' } = {}) => `<svg xmlns="http://
 </svg>`;
 
 const assets = {
-  // iOS / legacy icon: full-bleed tomato square (the OS rounds it).
-  'icon.png': [svg(mark(), { scale: 0.86, background: bg }), 1024],
+  // iOS / legacy icon: full-bleed yellow square (the OS rounds it).
+  'icon.png': [svg(mark(), { scale: 0.8, background: bg }), 1024],
   // Android adaptive icon: the launcher masks to ~66% of the canvas, so keep the mark inside it.
-  'android-icon-foreground.png': [svg(mark(), { scale: 0.62 }), 1024],
+  'android-icon-foreground.png': [svg(mark(), { scale: 0.56 }), 1024],
   'android-icon-background.png': [svg('', { background: bg }), 1024],
   'android-icon-monochrome.png': [svg(mark({ mono: true }), { scale: 0.62 }), 1024],
   // Android status-bar/notification icon: white silhouette filling the 24dp box (expo-notifications tints it).
   'notification-icon.png': [svg(mark({ mono: true }), { scale: 1.1 }), 384],
-  // Splash: the mark alone on a transparent canvas; app.json supplies the paper background.
-  'splash-icon.png': [svg(mark(), { scale: 0.92 }), 1024],
-  'favicon.png': [svg(mark(), { scale: 0.86, background: bg }), 48],
+  // Splash: the tile, small enough to stay inside the circle Android 12+ crops it to; app.json supplies the background.
+  'splash-icon.png': [svg(tile, { scale: 0.62 }), 1024],
+  'favicon.png': [svg(tile), 48],
 };
 
 (async () => {
@@ -99,7 +87,7 @@ const assets = {
     console.log('wrote', name, size);
   }
   // Source SVG of the plain mark, for the repo and for reuse.
-  fs.writeFileSync(path.join(OUT, 'logo.svg'), svg(mark(), { scale: 1 }));
+  fs.writeFileSync(path.join(OUT, 'logo.svg'), svg(tile, { scale: 1 }));
   if (!PREVIEW) return;
   // Preview sheet to eyeball everything together.
   const tiles = ['icon.png', 'android-icon-foreground.png', 'android-icon-monochrome.png', 'notification-icon.png', 'splash-icon.png'];

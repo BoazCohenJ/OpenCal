@@ -1,11 +1,9 @@
 import React from 'react';
-import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 
 // Mirrors scripts/make-logo.js (the generator for the app icon and splash): keep them in sync.
-const TOMATO = '#E2553A';
-const TOMATO_DEEP = '#C9432B';
-const CREAM = '#FFFCF7';
-const INK = '#221D17';
+const YELLOW = '#FFC91F';
+const INK = '#101317';
 
 /** The pen-circled date: ~1.1 turns drifting outward so the ends overlap like a hand-drawn circle. */
 function circledDatePath(cx: number, cy: number, r: number): string {
@@ -29,35 +27,25 @@ const RING = { w: 64, h: 150, y: PAGE.y - 70 };
 const DATE_PATH = circledDatePath(500, PAGE.y + PAGE.band + (PAGE.h - PAGE.band) / 2, 138);
 
 /**
- * OpenCal logo. `mark` is the calendar page alone (splash, loading); `tile` puts it on the
- * tomato app-icon square with rounded corners (settings, about).
+ * OpenCal logo: an ink calendar page on the yellow app-icon square, with today circled. `tile` fills
+ * the box (settings, tour); `mark` is the smaller framing of the splash screen, which Android crops
+ * to a circle.
  */
 export function Logo({ size = 64, variant = 'mark' }: { size?: number; variant?: 'mark' | 'tile' }) {
-  const tile = variant === 'tile';
-  // Same framing as the generated assets: the mark fills 92% (splash) or 86% (icon) of the box.
-  const scale = tile ? 0.86 : 0.92;
-  const offset = 500 * (1 - scale);
+  const box = variant === 'tile' ? 1 : 0.62;
+  const at = (scale: number) => `translate(${500 * (1 - scale)} ${500 * (1 - scale)}) scale(${scale})`;
   return (
     <Svg width={size} height={size} viewBox="0 0 1000 1000" accessibilityLabel="OpenCal logo">
-      <Defs>
-        <LinearGradient id="opencal-bg" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={TOMATO} />
-          <Stop offset="1" stopColor={TOMATO_DEEP} />
-        </LinearGradient>
-        <ClipPath id="opencal-page">
-          <Rect x={PAGE.x} y={PAGE.y} width={PAGE.w} height={PAGE.h} rx={PAGE.r} />
-        </ClipPath>
-      </Defs>
-      {tile ? <Rect width={1000} height={1000} rx={224} fill="url(#opencal-bg)" /> : null}
-      <G transform={`translate(${offset} ${offset}) scale(${scale})`}>
-        <Rect x={PAGE.x} y={PAGE.y} width={PAGE.w} height={PAGE.h} rx={PAGE.r} fill={CREAM} />
-        <G clipPath="url(#opencal-page)">
-          <Rect x={PAGE.x} y={PAGE.y} width={PAGE.w} height={PAGE.band} fill={INK} />
+      <G transform={at(box)}>
+        <Rect width={1000} height={1000} rx={224} fill={YELLOW} />
+        <G transform={at(0.8)}>
+          <Rect x={PAGE.x} y={PAGE.y} width={PAGE.w} height={PAGE.h} rx={PAGE.r} fill={INK} />
+          {[330, 670].map((x) => (
+            <Rect key={x} x={x - RING.w / 2} y={RING.y} width={RING.w} height={RING.h} rx={RING.w / 2} fill={INK} />
+          ))}
+          <Rect x={PAGE.x} y={PAGE.y + PAGE.band - 20} width={PAGE.w} height={24} fill={YELLOW} />
+          <Path d={DATE_PATH} fill="none" stroke={YELLOW} strokeWidth={60} strokeLinecap="round" strokeLinejoin="round" />
         </G>
-        {[330, 670].map((x) => (
-          <Rect key={x} x={x - RING.w / 2} y={RING.y} width={RING.w} height={RING.h} rx={RING.w / 2} fill={CREAM} stroke={INK} strokeWidth={22} />
-        ))}
-        <Path d={DATE_PATH} fill="none" stroke={TOMATO} strokeWidth={56} strokeLinecap="round" strokeLinejoin="round" />
       </G>
     </Svg>
   );

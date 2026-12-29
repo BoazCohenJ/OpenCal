@@ -38,22 +38,22 @@ function cachedColor(cache: Map<string, string>, hex: string, compute: (h: strin
   return out;
 }
 
-/** Set by ThemeProvider so event tints match the active paper color. */
+/** Set by ThemeProvider so event tints match the active background. */
 export function setEventColorScheme(scheme: 'light' | 'dark'): void {
   eventScheme = scheme;
 }
 
 /** Soft tint of an event color for block/pill backgrounds. */
 export const softBg = (hex: string): string =>
-  cachedColor(softBgCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#1F1B16', 0.7) : mix(h, '#FFFCF7', 0.8)));
+  cachedColor(softBgCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#16191E', 0.68) : mix(h, '#FFFFFF', 0.78)));
 /** Readable text color on `softBg(hex)`. */
 export const deepText = (hex: string): string =>
-  cachedColor(deepTextCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#FFF6EA', 0.55) : mix(h, '#1A1208', 0.5)));
+  cachedColor(deepTextCache[eventScheme], hex, (h) => (eventScheme === 'dark' ? mix(h, '#FFFFFF', 0.6) : mix(h, '#0B0D10', 0.58)));
 
 export function readableOn(hex: string): string {
   return cachedColor(readableCache, hex, (h) => {
     const [r, g, b] = toRgb(h);
-    return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#221D17' : '#FFFCF7';
+    return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#101317' : '#FFFFFF';
   });
 }
 

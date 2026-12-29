@@ -175,7 +175,7 @@ const useStyles = createStyles((colors) => ({
     borderBottomColor: colors.border,
     outlineWidth: 0,
   },
-  titleFocused: { borderBottomWidth: 2, borderBottomColor: colors.primary },
+  titleFocused: { borderBottomWidth: 2, borderBottomColor: colors.accentText },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: 8 },
   rowIcon: { width: 26, alignItems: 'center', paddingTop: 2 },
   rowBody: { flex: 1, minWidth: 0 },

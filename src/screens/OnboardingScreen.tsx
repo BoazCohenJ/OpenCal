@@ -26,8 +26,8 @@ const ADDING: Feature[] = [
   },
   {
     icon: 'sparkles',
-    title: 'Quick Add',
-    text: 'Type “Lunch with Dana Fri 1pm at Cafe X” and OpenCal fills in the rest.',
+    title: 'Or press + and type',
+    text: 'Write “Lunch with Dana Fri 1pm at Cafe X” and OpenCal fills in the rest.',
   },
   {
     icon: 'stamp',
@@ -149,7 +149,7 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={styles.featureIcon}>
-              <Icon name={status === 'granted' ? 'bell-ring' : 'bell'} size={22} color={colors.primary} />
+              <Icon name={status === 'granted' ? 'bell-ring' : 'bell'} size={22} color={colors.accentText} />
             </View>
             <Text style={styles.featureTitle}>Reminders</Text>
           </View>
@@ -242,7 +242,7 @@ function FeaturePage({ title, features }: { title: string; features: Feature[] }
       {features.map((f) => (
         <View key={f.title} style={styles.feature}>
           <View style={styles.featureIcon}>
-            <Icon name={f.icon} size={22} color={colors.primary} />
+            <Icon name={f.icon} size={22} color={colors.accentText} />
           </View>
           <View style={styles.featureBody}>
             <Text style={styles.featureTitle}>{f.title}</Text>
@@ -260,7 +260,7 @@ function ChoiceCard({ icon, title, text, onPress }: { icon: IconName; title: str
   return (
     <PressableScale accessibilityRole="button" accessibilityLabel={title} onPress={onPress} scaleTo={0.98} style={[styles.card, styles.choice]}>
       <View style={styles.featureIcon}>
-        <Icon name={icon} size={22} color={colors.primary} />
+        <Icon name={icon} size={22} color={colors.accentText} />
       </View>
       <View style={styles.featureBody}>
         <Text style={styles.featureTitle}>{title}</Text>

@@ -3,7 +3,7 @@
     "name": "OpenCal",
     "slug": "opencal",
     "scheme": "opencal",
-    "version": "1.9.0",
+    "version": "2.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -21,7 +21,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E2553A",
+        "backgroundColor": "#FFC91F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,7 +32,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "com.boazcohen.opencal.ota",
-      "versionCode": 10900,
+      "versionCode": 20000,
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "intentFilters": [
         {
@@ -81,10 +81,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#F5EFE6",
+          "backgroundColor": "#F1F3F5",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#15120F"
+            "backgroundColor": "#0D0F12"
           }
         }
       ],
@@ -93,9 +93,9 @@
         "react-native-android-widget",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf",
-            "./node_modules/@expo-google-fonts/fraunces/800ExtraBold/Fraunces_800ExtraBold.ttf",
-            "./node_modules/@expo-google-fonts/fraunces/500Medium_Italic/Fraunces_500Medium_Italic.ttf"
+            "./node_modules/@expo-google-fonts/rubik/600SemiBold/Rubik_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/rubik/700Bold/Rubik_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/rubik/500Medium/Rubik_500Medium.ttf"
           ],
           "widgets": [
             {

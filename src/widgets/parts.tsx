@@ -47,7 +47,7 @@ export function Header({
           text={eyebrow}
           maxLines={1}
           truncate="END"
-          style={{ fontFamily: widgetFonts.displayItalic, fontSize: 13, color: c.primary }}
+          style={{ fontFamily: widgetFonts.medium, fontSize: 13, color: c.textMuted }}
         />
         <TextWidget
           text={title}
@@ -107,7 +107,7 @@ export function TodayButton({ c }: { c: WidgetColors }) {
       accessibilityLabel="Back to today"
       style={{ height: 30, paddingHorizontal: 10, marginLeft: 6, borderRadius: 15, backgroundColor: c.primarySoft, justifyContent: 'center' }}
     >
-      <TextWidget text="Today" style={{ fontSize: 12, fontWeight: '700', color: c.primary }} />
+      <TextWidget text="Today" style={{ fontSize: 12, fontWeight: '700', color: c.accentText }} />
     </FlexWidget>
   );
 }
@@ -182,7 +182,7 @@ export function MiniPill({ c, o, fontSize = 10 }: { c: WidgetColors; o: Occurren
 export function EmptyNote({ c, text }: { c: WidgetColors; text: string }) {
   return (
     <FlexWidget style={{ flex: 1, width: 'match_parent', alignItems: 'center', justifyContent: 'center' }} {...open(links.quickAdd())}>
-      <TextWidget text={text} style={{ fontFamily: widgetFonts.displayItalic, fontSize: 15, color: c.textMuted }} />
+      <TextWidget text={text} style={{ fontFamily: widgetFonts.medium, fontSize: 15, color: c.textMuted }} />
       <TextWidget text="Tap to add something" style={{ fontSize: 12, color: c.textFaint, marginTop: 2 }} />
     </FlexWidget>
   );

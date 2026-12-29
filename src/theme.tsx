@@ -1,65 +1,63 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 import { setEventColorScheme } from './utils/color';
 import { NAMED_PALETTE } from './utils/palette';
 
-// Warm "paper planner" palette: cream paper, ink text, one tomato accent. Dark mode is the same
-// idea at night: warm charcoal paper, cream ink, a slightly brighter tomato.
+// Signage palette: cool white and ink, with one signal yellow for "today" and the main action. Events
+// bring their own colors, so nothing else on screen competes with them.
 const light = {
-  bg: '#F5EFE6',
-  surface: '#FFFCF7',
-  surfaceAlt: '#EEE6D9',
-  border: '#E5DBCB',
-  hairline: '#EDE5D8',
-  text: '#221D17',
-  textMuted: '#7C7266',
-  textFaint: '#B1A797',
+  bg: '#F1F3F5',
+  surface: '#FFFFFF',
+  surfaceAlt: '#E7EAEE',
+  border: '#D9DDE3',
+  hairline: '#E8EBEF',
+  text: '#101317',
+  textMuted: '#59616D',
+  textFaint: '#7E8793',
   /** Strong neutral used for selected segments and high-emphasis cards. */
-  ink: '#221D17',
-  onInk: '#FFFCF7',
-  onInkMuted: 'rgba(255, 252, 247, 0.68)',
-  primary: '#E2553A',
-  primarySoft: '#FBE3DA',
+  ink: '#101317',
+  onInk: '#FFFFFF',
+  onInkMuted: 'rgba(255, 255, 255, 0.7)',
+  /** A fill, never a text color: yellow can't be read on white. Text and icons use `accentText`. */
+  primary: '#FFC91F',
+  primarySoft: '#FFF0BF',
   /** Text/icons drawn on `primary`. */
-  onPrimary: '#FFFCF7',
-  weekend: '#FAF5EE',
-  danger: '#B83227',
-  dangerSoft: '#F6DDD8',
-  nowLine: '#E2553A',
-  backdrop: 'rgba(34, 29, 23, 0.4)',
-  dock: '#221D17',
-  onDock: '#FFFCF7',
-  onDockMuted: 'rgba(255, 252, 247, 0.55)',
-  dockButton: 'rgba(255, 252, 247, 0.1)',
-  shadow: '#3A2A18',
+  onPrimary: '#101317',
+  /** Links, active icons and focus borders. */
+  accentText: '#101317',
+  weekend: '#F8F9FB',
+  todayTint: 'rgba(255, 201, 31, 0.10)',
+  danger: '#C4261D',
+  dangerSoft: '#FCE4E1',
+  nowLine: '#E5372A',
+  backdrop: 'rgba(16, 19, 23, 0.45)',
+  shadow: '#101317',
 };
 
 export type Palette = typeof light;
 
 const dark: Palette = {
-  bg: '#15120F',
-  surface: '#1F1B16',
-  surfaceAlt: '#2A251E',
-  border: '#39322A',
-  hairline: '#2C2620',
-  text: '#F2EBE0',
-  textMuted: '#A99F92',
-  textFaint: '#6E655A',
-  ink: '#F2EBE0',
-  onInk: '#1A1612',
-  onInkMuted: 'rgba(26, 22, 18, 0.66)',
-  primary: '#F06A4D',
-  primarySoft: '#3B231B',
-  onPrimary: '#FFFCF7',
-  weekend: '#1B1814',
-  danger: '#F2685C',
-  dangerSoft: '#3B1D19',
-  nowLine: '#F06A4D',
+  bg: '#0D0F12',
+  surface: '#16191E',
+  surfaceAlt: '#242930',
+  border: '#323841',
+  hairline: '#23282F',
+  text: '#F1F3F6',
+  textMuted: '#A0A8B4',
+  textFaint: '#79828F',
+  ink: '#F1F3F6',
+  onInk: '#101317',
+  onInkMuted: 'rgba(16, 19, 23, 0.7)',
+  primary: '#FFCF33',
+  primarySoft: '#3B3214',
+  onPrimary: '#101317',
+  accentText: '#FFD75A',
+  weekend: '#13161A',
+  todayTint: 'rgba(255, 207, 51, 0.07)',
+  danger: '#FF7B70',
+  dangerSoft: '#411D1B',
+  nowLine: '#FF5B4D',
   backdrop: 'rgba(0, 0, 0, 0.6)',
-  dock: '#2E2821',
-  onDock: '#F2EBE0',
-  onDockMuted: 'rgba(242, 235, 224, 0.5)',
-  dockButton: 'rgba(242, 235, 224, 0.08)',
   shadow: '#000000',
 };
 
@@ -68,19 +66,39 @@ export const palettes = { light, dark };
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';
 
-/** Font families loaded in App.tsx. Body text uses the platform system font. */
+/** Rubik, one family per weight (loaded in App.tsx). It draws Hebrew and Latin letters alike. */
 export const fonts = {
-  display: 'Fraunces_600SemiBold',
-  displayBold: 'Fraunces_800ExtraBold',
-  displayItalic: 'Fraunces_500Medium_Italic',
+  regular: 'Rubik_400Regular',
+  medium: 'Rubik_500Medium',
+  display: 'Rubik_600SemiBold',
+  displayBold: 'Rubik_700Bold',
 };
 
-export const radius = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 };
+const familyForWeight = (weight: unknown): string => {
+  const w = weight === 'bold' ? 700 : weight === 'normal' ? 400 : Number(weight);
+  return w >= 700 ? fonts.displayBold : w >= 600 ? fonts.display : w >= 500 ? fonts.medium : fonts.regular;
+};
+
+/**
+ * Gives text styles their Rubik file. Each weight is its own family, so `fontWeight` picks the family
+ * and is dropped (Android would thicken it again). A style with only a size leaves the family alone:
+ * those adjust another style.
+ */
+function withFont(style: TextStyle): TextStyle {
+  if (style.fontFamily) return style;
+  if (style.fontWeight !== undefined) {
+    const { fontWeight, ...rest } = style;
+    return { ...rest, fontFamily: familyForWeight(fontWeight) };
+  }
+  return style.fontSize !== undefined && style.color !== undefined ? { ...style, fontFamily: fonts.regular } : style;
+}
+
+export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
 export const shadow = {
-  shadowColor: '#3A2A18',
-  shadowOpacity: 0.12,
+  shadowColor: '#101317',
+  shadowOpacity: 0.14,
   shadowRadius: 16,
   shadowOffset: { width: 0, height: 6 },
   elevation: 4,
@@ -102,7 +120,7 @@ const ThemeContext = createContext<ThemeValue>({ colors: light, scheme: 'light',
 export function ThemeProvider({ mode, children }: { mode: ThemeMode; children: React.ReactNode }) {
   const system = useColorScheme();
   const scheme: ColorScheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
-  // Event tints are computed by plain helpers (softBg/deepText); point them at the active paper color
+  // Event tints are computed by plain helpers (softBg/deepText); point them at the active background
   // before any child renders.
   setEventColorScheme(scheme);
   const value = useMemo(() => ({ colors: palettes[scheme], scheme, mode }), [scheme, mode]);
@@ -123,7 +141,8 @@ export function createStyles<T extends StyleSheet.NamedStyles<T>>(factory: (colo
     const { colors } = useContext(ThemeContext);
     let styles = cache.get(colors);
     if (!styles) {
-      styles = StyleSheet.create(factory(colors));
+      const sheet = factory(colors) as Record<string, TextStyle>;
+      styles = StyleSheet.create(Object.fromEntries(Object.entries(sheet).map(([name, style]) => [name, withFont(style)]))) as unknown as T;
       cache.set(colors, styles);
     }
     return styles;

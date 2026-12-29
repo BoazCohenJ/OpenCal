@@ -124,21 +124,21 @@ export const RecurrenceEditor = React.memo(function RecurrenceEditor({
         </>
       ) : null}
 
-      <Text style={styles.summary}>{describeRepeat(config)}</Text>
+      {config.freq !== 'none' ? <Text style={styles.summary}>{describeRepeat(config)}</Text> : null}
     </View>
   );
 });
 
 const useStyles = createStyles((colors) => ({
-  container: { padding: 16, gap: 14 },
+  container: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, gap: 14 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   block: { gap: 10 },
   label: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   weekdays: { flexDirection: 'row', justifyContent: 'space-between' },
   weekday: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
-  weekdayActive: { backgroundColor: colors.primary },
+  weekdayActive: { backgroundColor: colors.ink },
   weekdayText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   weekdayTextActive: { color: colors.onInk },
-  summary: { fontSize: 13, color: colors.primary, fontWeight: '600' },
+  summary: { fontSize: 14, color: colors.textMuted },
 }));

@@ -2,10 +2,10 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles } from '../theme';
-import { readableOn } from '../utils/color';
+import { deepText, readableOn, softBg } from '../utils/color';
 import { eventLabel } from '../utils/format';
 import { useDesktop } from '../utils/desktop';
-import { COMPACT_MAX_SCALE, DESKTOP_BAR_HEIGHT } from './SpanBar';
+import { COMPACT_BAR_HEIGHT, COMPACT_MAX_SCALE, DESKTOP_BAR_HEIGHT } from './SpanBar';
 import { EventGlyph, eventIconKey } from './Icon';
 
 export const EventPill = React.memo(function EventPill({
@@ -37,12 +37,14 @@ export const EventPill = React.memo(function EventPill({
       </Pressable>
     );
   }
-  const fg = readableOn(occ.color);
+  // Timed events are tinted and all-day ones solid, the same as on the Day and Week grids.
+  const soft = variant === 'soft';
+  const fg = soft ? deepText(occ.color) : readableOn(occ.color);
   const style = [
     styles.pill,
     compact && styles.pillCompact,
     big && styles.pillBig,
-    { backgroundColor: occ.color, borderLeftColor: occ.color },
+    { backgroundColor: soft ? softBg(occ.color) : occ.color },
   ];
   const content = (
     <>
@@ -71,13 +73,13 @@ export const EventPill = React.memo(function EventPill({
 });
 
 const useStyles = createStyles((colors) => ({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 7, borderLeftWidth: 3, paddingHorizontal: 7, paddingVertical: 5 },
-  pillCompact: { gap: 3, paddingHorizontal: 4, paddingVertical: 0, height: 14, borderRadius: 4, borderLeftWidth: 0 },
-  pillText: { flex: 1, fontSize: 13, fontWeight: '700' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  pillCompact: { gap: 3, paddingHorizontal: 4, paddingVertical: 0, height: COMPACT_BAR_HEIGHT, borderRadius: 4 },
+  pillText: { flex: 1, fontSize: 14, fontWeight: '600' },
   suffix: { fontSize: 12, fontWeight: '700' },
   pillBig: { height: DESKTOP_BAR_HEIGHT, paddingHorizontal: 6, gap: 4, borderRadius: 5 },
   textBig: { fontSize: 12, lineHeight: 15 },
-  compactText: { fontSize: 9.5, lineHeight: 12, fontWeight: '600' },
+  compactText: { fontSize: 10, lineHeight: 13, fontWeight: '500' },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingVertical: 1 },
   dot: { width: 3, height: 10, borderRadius: 2 },
   dotText: { flex: 1, fontSize: 12, color: colors.text },

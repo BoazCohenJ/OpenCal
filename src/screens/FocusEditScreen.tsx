@@ -133,7 +133,7 @@ export function FocusEditScreen({ navigation, route }: ScreenProps<'FocusEdit'>)
           onChange={(kind) => update({ kind })}
         />
         <View style={styles.kindBody}>
-          <Icon name={form.kind === 'dnd' ? 'bell-off' : 'moon'} size={20} color={colors.primary} />
+          <Icon name={form.kind === 'dnd' ? 'bell-off' : 'moon'} size={20} color={colors.accentText} />
           <Text style={styles.kindText}>{KIND_COPY[form.kind].body}</Text>
         </View>
       </View>
@@ -189,7 +189,7 @@ const useStyles = createStyles((colors) => ({
     gap: spacing.md,
     marginBottom: spacing.lg,
   },
-  kindCardDnd: { borderColor: colors.primary },
+  kindCardDnd: { borderColor: colors.accentText },
   kindBody: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   kindText: { flex: 1, fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.lg },

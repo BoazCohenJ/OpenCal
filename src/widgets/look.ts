@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import type { ColorProp } from 'react-native-android-widget';
 import { birthdayIdOf } from '../services/birthdays';
 import { isFoldBlock } from '../services/fold';
+import { APP_SCHEME } from '../services/scheme';
 import type { Occurrence } from '../services/occurrences';
 import { palettes, type ColorScheme } from '../theme';
 import { mix } from '../utils/color';
@@ -24,11 +25,12 @@ export function widgetColors(scheme: ColorScheme) {
     primary: c(p.primary),
     primarySoft: c(p.primarySoft),
     onPrimary: c(p.onPrimary),
+    accentText: c(p.accentText),
     weekend: c(p.weekend),
-    soft: (hex: string) => c(scheme === 'dark' ? mix(hex, '#1F1B16', 0.7) : mix(hex, '#FFFCF7', 0.8)),
-    deep: (hex: string) => c(scheme === 'dark' ? mix(hex, '#FFF6EA', 0.55) : mix(hex, '#1A1208', 0.5)),
-    /** An event color pushed toward the paper, for things that already happened. */
-    faded: (hex: string) => c(scheme === 'dark' ? mix(hex, '#1F1B16', 0.82) : mix(hex, '#FFFCF7', 0.9)),
+    soft: (hex: string) => c(scheme === 'dark' ? mix(hex, '#16191E', 0.68) : mix(hex, '#FFFFFF', 0.78)),
+    deep: (hex: string) => c(scheme === 'dark' ? mix(hex, '#FFFFFF', 0.6) : mix(hex, '#0B0D10', 0.58)),
+    /** An event color pushed toward the background, for things that already happened. */
+    faded: (hex: string) => c(scheme === 'dark' ? mix(hex, '#16191E', 0.82) : mix(hex, '#FFFFFF', 0.9)),
     hex: (v: string) => c(v),
   };
 }
@@ -37,9 +39,9 @@ export type WidgetColors = ReturnType<typeof widgetColors>;
 
 /** Font files bundled for widgets by the config plugin (app.json → react-native-android-widget → fonts). */
 export const widgetFonts = {
-  display: 'Fraunces_600SemiBold',
-  displayBold: 'Fraunces_800ExtraBold',
-  displayItalic: 'Fraunces_500Medium_Italic',
+  display: 'Rubik_600SemiBold',
+  displayBold: 'Rubik_700Bold',
+  medium: 'Rubik_500Medium',
 };
 
 /** Lucide paths, drawn as SVG so they stay crisp at any widget size. */
@@ -54,13 +56,13 @@ export const iconSvg = (name: keyof typeof ICON_PATHS, color: string, strokeWidt
 
 /** Deep links the app handles (see `linking` in App.tsx). */
 export const links = {
-  view: (mode: 'schedule' | 'day' | 'week' | 'month', date: Date) => `opencal://calendar?mode=${mode}&date=${dayKey(date)}`,
-  quickAdd: () => 'opencal://quick-add',
+  view: (mode: 'schedule' | 'day' | 'week' | 'month', date: Date) => `${APP_SCHEME}://calendar?mode=${mode}&date=${dayKey(date)}`,
+  quickAdd: () => `${APP_SCHEME}://quick-add`,
   occurrence: (o: Occurrence) => {
     // A folded block isn't an event: open its day instead.
-    if (isFoldBlock(o)) return `opencal://calendar?mode=day&date=${dayKey(o.start)}`;
+    if (isFoldBlock(o)) return `${APP_SCHEME}://calendar?mode=day&date=${dayKey(o.start)}`;
     const birthdayId = birthdayIdOf(o.event);
-    return birthdayId ? `opencal://birthday/${encodeURIComponent(birthdayId)}` : `opencal://event/${encodeURIComponent(o.event.id)}?occurrenceStart=${encodeURIComponent(o.start.toISOString())}`;
+    return birthdayId ? `${APP_SCHEME}://birthday/${encodeURIComponent(birthdayId)}` : `${APP_SCHEME}://event/${encodeURIComponent(o.event.id)}?occurrenceStart=${encodeURIComponent(o.start.toISOString())}`;
   },
 };
 

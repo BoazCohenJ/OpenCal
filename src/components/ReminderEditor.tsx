@@ -94,7 +94,7 @@ export const ReminderEditor = React.memo(function ReminderEditor({
               accessibilityLabel={`Edit reminder ${label(m)}`}
             >
               <View style={[styles.bell, isAlarm(m) && styles.bellAlarm]}>
-                <Icon name={isAlarm(m) ? 'alarm-clock' : 'bell'} size={15} color={isAlarm(m) ? colors.onPrimary : colors.primary} />
+                <Icon name={isAlarm(m) ? 'alarm-clock' : 'bell'} size={15} color={isAlarm(m) ? colors.onPrimary : colors.accentText} />
               </View>
               <Text style={styles.itemText}>{label(m)}</Text>
             </Pressable>
@@ -126,7 +126,7 @@ export const ReminderEditor = React.memo(function ReminderEditor({
             style={({ pressed }) => [styles.preset, pressed && styles.pressed]}
             accessibilityLabel={`Add reminder ${label(m)}`}
           >
-            <Icon name="plus" size={12} color={colors.primary} strokeWidth={2.5} />
+            <Icon name="plus" size={12} color={colors.accentText} strokeWidth={2.5} />
             <Text style={styles.presetText}>{allDay && m === 0 ? 'On the day' : formatOffsetShort(m)}</Text>
           </Pressable>
         ))}
@@ -186,11 +186,9 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     backgroundColor: colors.bg,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
-  bell: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   bellAlarm: { backgroundColor: colors.primary },
   itemText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   alarmToggle: {
@@ -215,9 +213,9 @@ const useStyles = createStyles((colors) => ({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceAlt,
   },
-  presetText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  presetText: { fontSize: 13, fontWeight: '500', color: colors.accentText },
   custom: { backgroundColor: colors.surfaceAlt },
   customText: { color: colors.text },
   pressed: { opacity: 0.7 },

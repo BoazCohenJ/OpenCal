@@ -4,7 +4,7 @@ import { createStyles } from '../theme';
 import { minutesSinceMidnight } from '../utils/dates';
 import { HOUR_HEIGHT, PX_PER_MIN } from './layout';
 
-export const GUTTER_WIDTH = 52;
+export const GUTTER_WIDTH = 48;
 
 /** Lets the calendar screen line up a neighbouring page's scroll with the one on screen. */
 export interface TimeGridHandle {
@@ -42,10 +42,7 @@ export const HourLines = React.memo(function HourLines() {
   return (
     <View style={[StyleSheet.absoluteFill, styles.noPointer]}>
       {HOURS.map((h) => (
-        <React.Fragment key={h}>
-          <View style={[styles.hourLine, { top: h * HOUR_HEIGHT }]} />
-          <View style={[styles.halfHourLine, { top: h * HOUR_HEIGHT + HOUR_HEIGHT / 2 }]} />
-        </React.Fragment>
+        <View key={h} style={[styles.hourLine, { top: h * HOUR_HEIGHT }]} />
       ))}
     </View>
   );
@@ -68,9 +65,8 @@ export const NowLine = React.memo(function NowLine() {
 
 const useStyles = createStyles((colors) => ({
   noPointer: { pointerEvents: 'none' },
-  hourLabel: { position: 'absolute', right: 8, fontSize: 10, color: colors.textFaint, fontWeight: '600', letterSpacing: 0.3, fontVariant: ['tabular-nums'] },
+  hourLabel: { position: 'absolute', right: 8, fontSize: 11, color: colors.textFaint, fontWeight: '400', fontVariant: ['tabular-nums'] },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
-  halfHourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline, opacity: 0.45 },
   now: { position: 'absolute', left: -4, right: 0, flexDirection: 'row', alignItems: 'center', zIndex: 20 },
   nowDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.nowLine, borderWidth: 2, borderColor: colors.surface },
   nowLine: { flex: 1, height: 2, backgroundColor: colors.nowLine },

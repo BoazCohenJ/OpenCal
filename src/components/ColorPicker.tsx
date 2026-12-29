@@ -119,7 +119,7 @@ export const ColorPicker = React.memo(function ColorPicker({
 
       {savedColors.length > 0 ? (
         <View style={styles.savedBlock}>
-          <Text style={styles.savedTitle}>YOUR COLORS</Text>
+          <Text style={styles.savedTitle}>Your colors</Text>
           <View style={styles.savedRow}>
             {savedColors.map((c) => {
               const active = upper === c.hex;
@@ -236,7 +236,7 @@ const useStyles = createStyles((colors) => ({
   wheelHex: { fontSize: 17, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.7 },
   savedBlock: { gap: 8 },
-  savedTitle: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.textMuted },
+  savedTitle: { fontSize: 14, fontWeight: '500', color: colors.textMuted },
   savedRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   savedChip: {
     flexDirection: 'row',

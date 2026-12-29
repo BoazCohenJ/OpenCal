@@ -96,8 +96,8 @@ export function CalendarDeleteScreen({ navigation, route }: ScreenProps<'Calenda
               accessibilityState={{ checked: allSelected }}
             >
               <View style={[styles.checkbox, allSelected && styles.checkboxOn, selected.size > 0 && !allSelected && styles.checkboxPartial]}>
-                {allSelected ? <Icon name="check" size={13} color={colors.onPrimary} strokeWidth={3} /> : null}
-                {selected.size > 0 && !allSelected ? <Icon name="minus" size={13} color={colors.onPrimary} strokeWidth={3} /> : null}
+                {allSelected ? <Icon name="check" size={13} color={colors.onInk} strokeWidth={3} /> : null}
+                {selected.size > 0 && !allSelected ? <Icon name="minus" size={13} color={colors.onInk} strokeWidth={3} /> : null}
               </View>
               <Text style={styles.selectAllText}>{selected.size ? `${selected.size} selected` : 'Select all'}</Text>
             </Pressable>
@@ -141,7 +141,7 @@ export function CalendarDeleteScreen({ navigation, route }: ScreenProps<'Calenda
               accessibilityState={{ checked }}
             >
               <View style={[styles.checkbox, checked && styles.checkboxOn]}>
-                {checked ? <Icon name="check" size={13} color={colors.onPrimary} strokeWidth={3} /> : null}
+                {checked ? <Icon name="check" size={13} color={colors.onInk} strokeWidth={3} /> : null}
               </View>
               <View style={styles.flex}>
                 <View style={styles.titleRow}>
@@ -195,7 +195,7 @@ const useStyles = createStyles((colors) => ({
     borderColor: colors.border,
   },
   actionsIdle: { opacity: 0.45 },
-  actionsLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.textMuted },
+  actionsLabel: { fontSize: 14, fontWeight: '500', color: colors.textMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actionButtons: { flexDirection: 'row', gap: 8 },
   row: {
@@ -208,7 +208,7 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  rowChecked: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  rowChecked: { borderColor: colors.accentText },
   pressed: { opacity: 0.8 },
   checkbox: {
     width: 22,
@@ -219,8 +219,8 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkboxPartial: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkboxOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  checkboxPartial: { backgroundColor: colors.ink, borderColor: colors.ink },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   meta: { fontSize: 12, color: colors.textMuted, marginTop: 2 },

@@ -132,67 +132,64 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   return (
     // Any touch closes the info card without claiming the gesture, so a scroll can still start.
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} onTouchStart={closeInfoOnTouch}>
-      <Section title="Organize">
+      <Section>
         <Row label="Calendars" value={String(calendars.length)} left={<SettingIcon name="calendar" />} onPress={() => navigation.navigate('Calendars')} />
         <Divider />
-        <Row label="Stamps" subtitle="Reusable event templates" value={String(templates.length)} left={<SettingIcon name="stamp" />} onPress={() => navigation.navigate('Templates')} />
+        <Row label="Notifications" value={notificationSummary} left={<SettingIcon name="bell" />} onPress={() => navigation.navigate('Notifications')} />
         <Divider />
-        <Row label="Birthdays" value={String(birthdays.length)} left={<SettingIcon name="cake" />} onPress={() => navigation.navigate('Birthdays')} />
-        <Divider />
-        <Row label="Color rules" subtitle="Color events by a word in their title" value={String(colorRules.length)} left={<SettingIcon name="pipette" />} onPress={() => navigation.navigate('ColorRules')} />
-        <Divider />
-        <Row label="Event list" value={String(events.length)} left={<SettingIcon name="view-schedule" />} onPress={() => navigation.navigate('HiddenEvents')} />
-      </Section>
-      <Section title="New events" allowOverflow style={{ zIndex: 4 }}>
-        <MinutesRow
-          label="Default length"
-          value={defaultEventMinutes}
-          onChange={setDefaultEventMinutes}
-          info={infoFor('length', LENGTH_INFO)}
-        />
-        <Divider />
-        <View style={styles.calendarPick}>
-          <Text style={styles.minutesLabel}>Default calendar</Text>
-        </View>
-        <CalendarSelector calendars={calendars} value={defaultCalendarId} onChange={setDefaultCalendarId} />
-      </Section>
-      <Section title="Time zone" allowOverflow style={{ zIndex: 3 }}>
-        <SwitchRow
-          label="Floating time for new events"
-          subtitle={floatingByDefault ? 'New events stay at the same clock time' : 'New events stay at the same moment'}
-          value={floatingByDefault}
-          onValueChange={setFloatingByDefault}
-          info={infoFor('floating', `${timeZone ? `This phone is set to ${timeZone}. ` : ''}${FLOATING_INFO}`)}
-        />
-      </Section>
-      <Section title="Data">
         <Row
           label="Sync"
-          subtitle="More devices, through your own server"
           value={!syncing ? 'Off' : syncStatus.error ? 'Error' : 'On'}
           left={<SettingIcon name="repeat" />}
           onPress={() => navigation.navigate('Sync')}
         />
         <Divider />
-        <Row label="Import & export" left={<SettingIcon name="arrow-down" />} onPress={() => navigation.navigate('ImportExport')} />
+        <Row label="Import & export" left={<SettingIcon name="transfer" />} onPress={() => navigation.navigate('ImportExport')} />
+      </Section>
+      <Section title="Events">
+        <Row label="Event list" value={String(events.length)} left={<SettingIcon name="view-schedule" />} onPress={() => navigation.navigate('HiddenEvents')} />
+        <Divider />
+        <Row label="Birthdays" value={String(birthdays.length)} left={<SettingIcon name="cake" />} onPress={() => navigation.navigate('Birthdays')} />
+        <Divider />
+        <Row label="Stamps" subtitle="Events you can reuse" value={String(templates.length)} left={<SettingIcon name="stamp" />} onPress={() => navigation.navigate('Templates')} />
+        <Divider />
+        <Row label="Color rules" subtitle="Color events by a word in their title" value={String(colorRules.length)} left={<SettingIcon name="pipette" />} onPress={() => navigation.navigate('ColorRules')} />
+      </Section>
+      <Section title="Theme">
+        <View style={styles.segment}>
+          <Segmented<ThemeMode>
+            options={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={themeMode}
+            onChange={setThemeMode}
+          />
+        </View>
       </Section>
       {stage >= 1 ? (
+        <Section title="New events" allowOverflow style={{ zIndex: 4 }}>
+          <MinutesRow label="Default length" value={defaultEventMinutes} onChange={setDefaultEventMinutes} info={infoFor('length', LENGTH_INFO)} />
+          <Divider />
+          <SwitchRow
+            label="Floating time"
+            subtitle={floatingByDefault ? 'Same clock time in any time zone' : 'Same moment in any time zone'}
+            value={floatingByDefault}
+            onValueChange={setFloatingByDefault}
+            info={infoFor('floating', `${timeZone ? `This phone is set to ${timeZone}. ` : ''}${FLOATING_INFO}`)}
+          />
+          <Divider />
+          <View style={styles.calendarPick}>
+            <Text style={styles.minutesLabel}>Default calendar</Text>
+          </View>
+          <CalendarSelector calendars={calendars} value={defaultCalendarId} onChange={setDefaultCalendarId} />
+        </Section>
+      ) : null}
+      {stage >= 2 ? (
         <>
-          <Section title="Appearance">
-            <View style={styles.segment}>
-              <Segmented<ThemeMode>
-                options={[
-                  { value: 'system', label: 'System' },
-                  { value: 'light', label: 'Light' },
-                  { value: 'dark', label: 'Dark' },
-                ]}
-                value={themeMode}
-                onChange={setThemeMode}
-              />
-            </View>
-          </Section>
           {widgetsSupported ? (
-            <Section title="Home-screen widgets">
+            <Section title="Add a widget">
               <View style={styles.widgetGrid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
                 {WIDGETS.map((w) => (
                   <PressableScale
@@ -202,7 +199,7 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
                     accessibilityLabel={`Add ${w.label} widget`}
                     onPress={() => void addWidget(w.name)}
                   >
-                    <Icon name={w.icon} size={28} color={colors.primary} />
+                    <Icon name={w.icon} size={28} color={colors.accentText} />
                     <Text style={styles.widgetLabel}>{w.label}</Text>
                   </PressableScale>
                 ))}
@@ -219,18 +216,6 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
               ))}
             </Section>
           ) : null}
-        </>
-      ) : null}
-      {stage >= 2 ? (
-        <>
-          <Section title="Reminders">
-            <Row
-              label="Notifications"
-              value={notificationSummary}
-              left={<SettingIcon name="bell" />}
-              onPress={() => navigation.navigate('Notifications')}
-            />
-          </Section>
           <Section
             title="About"
             footer={
@@ -250,13 +235,8 @@ export function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
 }
 
 function SettingIcon({ name }: { name: IconName }) {
-  const styles = useStyles();
   const { colors } = useTheme();
-  return (
-    <View style={styles.rowIcon}>
-      <Icon name={name} size={17} color={colors.primary} />
-    </View>
-  );
+  return <Icon name={name} size={22} color={colors.textMuted} />;
 }
 
 /** A label with a minutes box. Saves on blur or Enter; anything outside 5–1440 snaps back to the saved value. */
@@ -313,14 +293,6 @@ function MinutesRow({
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 48 },
-  rowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   segment: { padding: spacing.md },
   widgetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: WIDGET_GAP, padding: WIDGET_GAP },
   widgetTile: {
@@ -335,8 +307,8 @@ const useStyles = createStyles((colors) => ({
   widgetLabel: { fontSize: 13, fontWeight: '500', color: colors.text },
   minutesRow: { zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   minutesLabelGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  minutesLabelText: { fontSize: 16, fontWeight: '500', color: colors.text },
-  minutesLabel: { flex: 1, fontSize: 16, fontWeight: '500', color: colors.text },
+  minutesLabelText: { fontSize: 16, color: colors.text },
+  minutesLabel: { flex: 1, fontSize: 16, color: colors.text },
   minutesInput: { width: 76, textAlign: 'right', paddingVertical: 8 },
   calendarPick: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   minutesUnit: { fontSize: 15, color: colors.textMuted },

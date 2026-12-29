@@ -177,14 +177,17 @@ function SheetBody({
       >
         <View {...(!desktop ? dragResponder.panHandlers : undefined)}>
           {desktop ? null : <View style={styles.handle} />}
-          <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-            <Pressable onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
-              <Text style={styles.action}>{actionLabel}</Text>
-            </Pressable>
-          </View>
+          {/* Without a title there's only the handle, the backdrop and Back to close with; desktop has no handle. */}
+          {title || desktop ? (
+            <View style={styles.header}>
+              <Text style={styles.title} numberOfLines={1}>
+                {title}
+              </Text>
+              <Pressable onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+                <Text style={styles.action}>{actionLabel}</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
         {children}
       </Animated.View>
@@ -229,7 +232,7 @@ const useStyles = createStyles((colors) => ({
     height: 5,
     borderRadius: 3,
     backgroundColor: colors.border,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   header: {
     flexDirection: 'row',
@@ -238,6 +241,6 @@ const useStyles = createStyles((colors) => ({
     marginBottom: spacing.md,
   },
   title: { flex: 1, fontSize: 21, fontFamily: fonts.display, color: colors.text },
-  action: { fontSize: 16, fontWeight: '600', color: colors.primary },
+  action: { fontSize: 16, fontWeight: '500', color: colors.accentText },
   pressed: { opacity: 0.65 },
 }));

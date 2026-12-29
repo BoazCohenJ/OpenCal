@@ -1,7 +1,8 @@
-// Import each weight from its own folder: the package root would bundle all 18 Fraunces fonts.
-import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium_Italic';
-import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
-import { Fraunces_800ExtraBold } from '@expo-google-fonts/fraunces/800ExtraBold';
+// Import each weight from its own folder: the package root would bundle all 14 Rubik fonts.
+import { Rubik_400Regular } from '@expo-google-fonts/rubik/400Regular';
+import { Rubik_500Medium } from '@expo-google-fonts/rubik/500Medium';
+import { Rubik_600SemiBold } from '@expo-google-fonts/rubik/600SemiBold';
+import { Rubik_700Bold } from '@expo-google-fonts/rubik/700Bold';
 import { useFonts } from 'expo-font';
 import { createNavigationContainerRef, DarkTheme, DefaultTheme, NavigationContainer, type LinkingOptions, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackHeaderProps } from '@react-navigation/native-stack';
@@ -21,6 +22,7 @@ import { UpdateWatcher } from './src/components/UpdateWatcher';
 import { CalendarProvider, useCalendarContext } from './src/context/CalendarContext';
 import type { RootStackParamList } from './src/navigation/types';
 import { deliverFile, isFileLink } from './src/services/incomingFiles';
+import { APP_SCHEME } from './src/services/scheme';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { createStyles, fonts, ThemeProvider, useTheme } from './src/theme';
 import { useDesktop } from './src/utils/desktop';
@@ -86,7 +88,7 @@ function subscribe(listener: (url: string) => void): () => void {
  * Not used on web, where it would put screens in the address bar of a static site that can't serve them.
  */
 const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: ['opencal://'],
+  prefixes: [`${APP_SCHEME}://`],
   getInitialURL,
   subscribe,
   config: {
@@ -206,14 +208,14 @@ function RootNavigator() {
   const { ready, error, onboardingDone } = useCalendarContext();
   // Decided once: finishing the tour later must not change the navigator's first screen.
   const [firstRoute] = useState<keyof RootStackParamList>(onboardingDone ? 'Calendar' : 'Onboarding');
-  const [fontsLoaded, fontError] = useFonts({ Fraunces_500Medium_Italic, Fraunces_600SemiBold, Fraunces_800ExtraBold });
+  const [fontsLoaded, fontError] = useFonts({ Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
   const loading = !ready || (!fontsLoaded && !fontError);
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync().catch(() => undefined);
   }, [loading]);
   useEffect(() => (loading ? undefined : preloadScreens()), [loading]);
   if (loading) {
-    // Same logo, size and paper colour as the native splash, so any handoff is seamless.
+    // Same logo, size and background colour as the native splash, so any handoff is seamless.
     return (
       <View style={styles.center}>
         <Logo size={180} />
@@ -233,7 +235,7 @@ function RootNavigator() {
       initialRouteName={firstRoute}
       screenOptions={{
         headerShadowVisible: false,
-        headerTintColor: colors.primary,
+        headerTintColor: colors.accentText,
         headerTitleStyle: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
         headerStyle: { backgroundColor: colors.bg },
         contentStyle: { backgroundColor: colors.bg },
@@ -258,10 +260,10 @@ function RootNavigator() {
         <Stack.Screen name="CalendarDelete" getComponent={lazy.CalendarDeleteScreen} options={{ title: 'Delete calendar' }} />
         <Stack.Screen name="Templates" getComponent={lazy.TemplatesScreen} options={{ title: 'Stamps' }} />
         <Stack.Screen name="TemplateEdit" getComponent={lazy.TemplateEditScreen} options={{ title: 'Stamp' }} />
-        <Stack.Screen name="HiddenEvents" getComponent={lazy.HiddenEventsListScreen} options={{ title: 'Event List' }} />
+        <Stack.Screen name="HiddenEvents" getComponent={lazy.HiddenEventsListScreen} options={{ title: 'Event list' }} />
         <Stack.Screen name="Birthdays" getComponent={lazy.BirthdaysScreen} options={{ title: 'Birthdays' }} />
         <Stack.Screen name="ColorRules" getComponent={lazy.ColorRulesScreen} options={{ title: 'Color rules' }} />
-        <Stack.Screen name="ImportExport" getComponent={lazy.ImportExportScreen} options={{ title: 'Import & Export' }} />
+        <Stack.Screen name="ImportExport" getComponent={lazy.ImportExportScreen} options={{ title: 'Import & export' }} />
         <Stack.Screen name="Sync" getComponent={lazy.SyncScreen} options={{ title: 'Sync' }} />
         <Stack.Screen name="Inbox" getComponent={lazy.InboxScreen} options={{ title: 'Assistant changes' }} />
       </Stack.Group>
@@ -269,9 +271,9 @@ function RootNavigator() {
         screenOptions={desktop ? { ...dialogOptions, animationDuration: 140 } : { presentation: 'modal', animation: 'slide_from_bottom' }}
       >
         <Stack.Screen name="EventEdit" getComponent={lazy.EventEditScreen} options={{ title: 'Event' }} />
-        <Stack.Screen name="QuickAdd" getComponent={lazy.QuickAddScreen} options={{ title: 'Quick Add' }} />
+        <Stack.Screen name="QuickAdd" getComponent={lazy.QuickAddScreen} options={{ title: 'New event' }} />
         <Stack.Screen name="FocusEdit" getComponent={lazy.FocusEditScreen} options={{ title: 'Quiet time' }} />
-        <Stack.Screen name="Stamp" getComponent={lazy.StampScreen} options={{ title: 'Add from Stamp' }} />
+        <Stack.Screen name="Stamp" getComponent={lazy.StampScreen} options={{ title: 'Add from stamp' }} />
         <Stack.Screen name="BirthdayEdit" getComponent={lazy.BirthdayEditScreen} options={{ title: 'Birthday' }} />
         <Stack.Screen name="WidgetSettings" getComponent={lazy.WidgetSettingsScreen} options={{ title: 'Widget settings' }} />
       </Stack.Group>
@@ -306,7 +308,7 @@ const AppShell = React.memo(function AppShell() {
       ...base,
       colors: {
         ...base.colors,
-        primary: colors.primary,
+        primary: colors.accentText,
         background: colors.bg,
         card: colors.bg,
         text: colors.text,

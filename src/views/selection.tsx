@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { Button } from '../components/ui';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles, fonts, radius, shadow } from '../theme';
-import { readableOn } from '../utils/color';
+import { deepText, softBg } from '../utils/color';
 import { formatDelta } from '../utils/format';
 import { useStable } from '../utils/useStable';
 import { PX_PER_MIN } from './layout';
@@ -220,8 +220,8 @@ export function useEventSelection({
 /** Small check box drawn on events while selecting. */
 export function SelectionCheckbox({ color, checked, size = 18 }: { color: string; checked: boolean; size?: number }) {
   const styles = useStyles();
-  // Sits on the event's own solid color, so it is drawn in the text color of that fill.
-  const ink = readableOn(color);
+  // Sits on the event's tint, so it is drawn in the text color of that tint.
+  const ink = deepText(color);
   return (
     <View
       style={[
@@ -230,7 +230,7 @@ export function SelectionCheckbox({ color, checked, size = 18 }: { color: string
         checked && { backgroundColor: ink },
       ]}
     >
-      {checked ? <Icon name="check" size={size * 0.66} color={color} strokeWidth={3} /> : null}
+      {checked ? <Icon name="check" size={size * 0.66} color={softBg(color)} strokeWidth={3} /> : null}
     </View>
   );
 }
@@ -484,7 +484,7 @@ const useStyles = createStyles((colors) => ({
   toolbarTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   toolbarTitleBlock: { flexShrink: 1 },
   toolbarTitle: { fontSize: 18, fontFamily: fonts.display, color: colors.text },
-  toolbarMoving: { fontSize: 12, fontWeight: '700', color: colors.primary, marginTop: 1 },
+  toolbarMoving: { fontSize: 12, fontWeight: '700', color: colors.accentText, marginTop: 1 },
   toolbarButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   toolbarHint: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
   toolbarActions: { flexDirection: 'row', gap: 6 },

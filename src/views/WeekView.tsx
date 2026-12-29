@@ -6,7 +6,7 @@ import { EventGlyph, eventIconKey } from '../components/Icon';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts } from '../theme';
-import { readableOn } from '../utils/color';
+import { deepText, softBg } from '../utils/color';
 import { atMinutes, dayKey, formatFullDay, formatWeekdayShort, minutesSinceMidnight } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 import { DraftBlock, type DraftProps } from './draft';
@@ -21,12 +21,12 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 /** One event in a day column. Memoized, so an edit or a swipe draws only the blocks that changed. */
 const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width, selected, selectionMode, handlers, offset }: BlockProps) {
   const styles = useStyles();
-  const fg = readableOn(occ.color);
+  const fg = deepText(occ.color);
   const tall = height > 40;
   return (
     <SelectableBlock
-      style={[styles.block, { top, height: height - 1, left, width, backgroundColor: occ.color, borderLeftColor: occ.color }]}
-      selectedStyle={[styles.blockSelected, { borderColor: fg }]}
+      style={[styles.block, { top, height: height - 1, left, width, backgroundColor: softBg(occ.color) }]}
+      selectedStyle={[styles.blockSelected, { borderColor: occ.color }]}
       selected={selected}
       selectionMode={selectionMode}
       drag={handlers.drag}
@@ -175,7 +175,7 @@ export const WeekView = React.memo(function WeekView({
       {spans.segments.length > 0 ? (
         <View style={styles.allDayRow}>
           <View style={[styles.allDayGutter, { width: GUTTER_WIDTH }]}>
-            <Text style={styles.allDayLabel}>all-day</Text>
+            <Text style={styles.allDayLabel}>All day</Text>
           </View>
           <View style={styles.allDayBars}>
             <View style={{ height: spanLanes * SPAN_LANE_HEIGHT }}>
@@ -307,20 +307,20 @@ export const WeekView = React.memo(function WeekView({
 
 const useStyles = createStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
-  headerRow: { flexDirection: 'row', paddingTop: 10, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  headerRow: { flexDirection: 'row', paddingTop: 2, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   dayHeader: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 2, borderRadius: 8 },
   dayHeaderHover: { backgroundColor: colors.surfaceAlt },
   dayHeaderPressed: { opacity: 0.7 },
-  dow: { fontSize: 10, fontWeight: '700', color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 1 },
-  dowWeekend: { color: colors.primary, opacity: 0.7 },
-  todayText: { color: colors.primary },
-  dateBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  dow: { fontSize: 12, fontWeight: '500', color: colors.textMuted },
+  dowWeekend: { color: colors.textFaint },
+  todayText: { color: colors.text },
+  dateBadge: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   dateBadgeToday: { backgroundColor: colors.primary },
-  dateText: { fontSize: 16, fontFamily: fonts.display, color: colors.text },
+  dateText: { fontSize: 17, fontFamily: fonts.medium, color: colors.text },
   dateTextToday: { color: colors.onPrimary },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingVertical: 3 },
   allDayGutter: { justifyContent: 'center', alignItems: 'flex-end', paddingRight: 8 },
-  allDayLabel: { fontSize: 10, color: colors.textFaint },
+  allDayLabel: { fontSize: 11, color: colors.textFaint },
   allDayBars: { flex: 1, paddingHorizontal: 1 },
   more: { fontSize: 10, color: colors.textMuted, paddingLeft: 4 },
   grid: { flexDirection: 'row' },
@@ -329,10 +329,10 @@ const useStyles = createStyles((colors) => ({
   slot: { outlineWidth: 0 },
   dayColumn: { position: 'absolute', top: 0, bottom: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   weekendColumn: { backgroundColor: colors.weekend },
-  todayColumn: { backgroundColor: 'rgba(226, 85, 58, 0.05)' },
+  todayColumn: { backgroundColor: colors.todayTint },
   raisedColumn: { zIndex: 5 },
   block: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: 2, justifyContent: 'center', overflow: 'hidden' },
   blockSelected: { borderWidth: 2 },
   checkboxCorner: { alignSelf: 'flex-end', marginBottom: 1 },
-  blockText: { fontSize: 10.5, fontWeight: '700' },
+  blockText: { fontSize: 11, fontWeight: '500' },
 }));

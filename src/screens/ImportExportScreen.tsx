@@ -161,7 +161,7 @@ export function ImportExportScreen({ navigation, route }: ScreenProps<'ImportExp
               {pending.data.events.some((e) => e.recurrenceRule) ? ` (${pending.data.events.filter((e) => e.recurrenceRule).length} repeating)` : ''}
               {pending.data.skipped ? ` · ${pending.data.skipped} couldn't be read` : ''}
             </Text>
-            <Text style={styles.label}>ADD TO</Text>
+            <Text style={styles.label}>Add to</Text>
             <View style={styles.chips}>
               <Chip label="New calendar" selected={target === NEW_CALENDAR} onPress={() => setTarget(NEW_CALENDAR)} />
               {calendars.map((c) => (
@@ -228,7 +228,7 @@ const useStyles = createStyles((colors) => ({
   pendingTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   pendingMeta: { fontSize: 14, color: colors.textMuted },
   hint: { fontSize: 13, color: colors.textMuted, lineHeight: 19, marginBottom: 4 },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.textMuted, marginTop: 4 },
+  label: { fontSize: 14, fontWeight: '500', color: colors.textMuted, marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { padding: spacing.md },
 }));

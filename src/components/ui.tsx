@@ -15,15 +15,16 @@ import {
 } from 'react-native';
 import { createStyles, fonts, type Palette, radius, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
+import { animateNextLayout } from '../utils/motion';
 import { Icon, type IconName } from './Icon';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const buttonColors = (colors: Palette): Record<ButtonVariant, { bg: string; fg: string }> => ({
   primary: { bg: colors.primary, fg: colors.onPrimary },
-  secondary: { bg: colors.primarySoft, fg: colors.primary },
+  secondary: { bg: colors.surfaceAlt, fg: colors.text },
   danger: { bg: colors.dangerSoft, fg: colors.danger },
-  ghost: { bg: 'transparent', fg: colors.primary },
+  ghost: { bg: 'transparent', fg: colors.accentText },
 });
 
 /**
@@ -105,7 +106,7 @@ export function IconButton({
   icon,
   onPress,
   accessibilityLabel,
-  size = 38,
+  size = 40,
 }: {
   icon: IconName;
   onPress: () => void;
@@ -126,20 +127,23 @@ export function IconButton({
         pressed && styles.iconButtonPressed,
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.47)} />
+      <Icon name={icon} size={Math.round(size * 0.55)} />
     </Pressable>
   );
 }
 
+/** Text button in a screen's header. `bold` is the screen's main action (Save, Add), drawn as a filled button. */
 export function HeaderButton({ title, onPress, bold = false }: { title: string; onPress: () => void; bold?: boolean }) {
   const styles = useStyles();
+  // The web header has no padding of its own.
+  if (bold) return <Button small title={title} onPress={onPress} style={Platform.OS === 'web' ? styles.headerButtonWeb : undefined} />;
   return (
     <Pressable
       onPress={onPress}
       hitSlop={10}
       style={({ pressed, hovered }: PressState) => [styles.headerButton, hovered && styles.headerButtonHover, pressed && styles.pressed]}
     >
-      <Text style={[styles.headerButtonText, bold && styles.bold]}>{title}</Text>
+      <Text style={styles.headerButtonText}>{title}</Text>
     </Pressable>
   );
 }
@@ -148,22 +152,24 @@ export function Chip({
   label,
   selected = false,
   onPress,
+  onLongPress,
   color,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
   color?: string;
 }) {
   const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={!onPress}
       accessibilityState={{ selected }}
       style={({ pressed, hovered }: PressState) => [
         styles.chip,
-        color && !selected && styles.chipOff,
         hovered && !selected && onPress && styles.hovered,
         selected && styles.chipSelected,
         selected && color ? { backgroundColor: softBg(color), borderColor: color } : null,
@@ -171,7 +177,7 @@ export function Chip({
       ]}
     >
       {color ? (
-        <View style={[styles.chipDot, { borderColor: color, backgroundColor: selected ? color : 'transparent' }]} />
+        <View style={[styles.chipDot, { backgroundColor: color }]} />
       ) : null}
       <Text
         style={[
@@ -203,7 +209,7 @@ export function Section({
   const styles = useStyles();
   return (
     <View style={[styles.section, style]}>
-      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
       <View style={[styles.card, allowOverflow && styles.cardOverflow]}>{children}</View>
       {footer ? <Text style={styles.sectionFooter}>{footer}</Text> : null}
     </View>
@@ -249,6 +255,51 @@ export function Row({
     >
       {content}
     </Pressable>
+  );
+}
+
+/** A row that shows its setting as text and opens the editor for it in place, right below. */
+export function Disclosure({
+  label,
+  value,
+  icon,
+  right,
+  defaultOpen = false,
+  children,
+}: {
+  label: string;
+  value?: string;
+  icon?: IconName;
+  /** Drawn before the arrow, e.g. a color swatch. */
+  right?: React.ReactNode;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <View>
+      <Pressable
+        onPress={() => {
+          animateNextLayout(180);
+          setOpen(!open);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={value ? `${label}: ${value}` : label}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed, hovered }: PressState) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceAlt }]}
+      >
+        {icon ? <Icon name={icon} size={20} color={colors.textMuted} /> : null}
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={[styles.rowValue, styles.disclosureValue]} numberOfLines={1}>
+          {value}
+        </Text>
+        {right}
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textFaint} />
+      </Pressable>
+      {open ? children : null}
+    </View>
   );
 }
 
@@ -310,7 +361,7 @@ export function InfoButton({ label, open, onPress }: { label: string; open: bool
   const { colors } = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={`About ${label.toLowerCase()}`} accessibilityState={{ expanded: open }}>
-      <Icon name="info" size={18} color={open ? colors.primary : colors.textMuted} />
+      <Icon name="info" size={18} color={open ? colors.accentText : colors.textMuted} />
     </Pressable>
   );
 }
@@ -362,7 +413,9 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={colors.surface}
+        thumbColor={value ? colors.onPrimary : '#FFFFFF'}
+        // The web Switch has its own prop for the color when on.
+        {...(Platform.OS === 'web' ? { activeThumbColor: colors.onPrimary } : null)}
       />
       {info?.open ? <InfoCard text={info.text} top={rowHeight} /> : null}
     </View>
@@ -503,7 +556,7 @@ export function Stepper({
         {...down}
         accessibilityLabel="Decrease"
       >
-        <Icon name="minus" size={16} color={colors.primary} strokeWidth={2.5} />
+        <Icon name="minus" size={16} color={colors.accentText} strokeWidth={2.5} />
       </Pressable>
       {draft !== null ? (
         <View style={styles.stepperEdit}>
@@ -537,7 +590,7 @@ export function Stepper({
         {...up}
         accessibilityLabel="Increase"
       >
-        <Icon name="plus" size={16} color={colors.primary} strokeWidth={2.5} />
+        <Icon name="plus" size={16} color={colors.accentText} strokeWidth={2.5} />
       </Pressable>
     </View>
   );
@@ -549,7 +602,7 @@ export function EmptyState({ icon, title, subtitle, children }: { icon: IconName
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Icon name={icon} size={28} color={colors.primary} />
+        <Icon name={icon} size={28} color={colors.accentText} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySubtitle}>{subtitle}</Text> : null}
@@ -585,7 +638,6 @@ const useStyles = createStyles((colors) => ({
   hovered: { backgroundColor: colors.surfaceAlt },
   iconButtonPressed: { backgroundColor: colors.surfaceAlt, opacity: 0.75 },
   disabled: { opacity: 0.4 },
-  bold: { fontWeight: '700' },
   button: {
     paddingVertical: 14,
     paddingHorizontal: spacing.lg,
@@ -593,19 +645,17 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { paddingVertical: 7, paddingHorizontal: spacing.md, borderRadius: radius.sm },
-  buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
+  buttonSmall: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10 },
+  buttonText: { fontSize: 16, fontWeight: '600' },
   buttonTextSmall: { fontSize: 14 },
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
+  headerButtonWeb: { marginRight: 12 },
   headerButton: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: radius.sm },
   headerButtonHover: { backgroundColor: colors.surfaceAlt },
-  headerButtonText: { fontSize: 16, color: colors.primary, fontWeight: '500' },
+  headerButtonText: { fontSize: 16, color: colors.accentText, fontWeight: '500' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -614,21 +664,17 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: 12,
     borderRadius: radius.pill,
     borderWidth: 1,
-    // Set explicitly: Android keeps a dashed border after `chipOff` is removed unless told otherwise.
-    borderStyle: 'solid',
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: 'transparent',
+    backgroundColor: colors.surfaceAlt,
   },
-  chipOff: { borderStyle: 'dashed', backgroundColor: 'transparent' },
-  chipSelected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  chipDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
-  chipText: { fontSize: 14, color: colors.textMuted, fontWeight: '500' },
-  chipTextSelected: { color: colors.primary, fontWeight: '600' },
-  section: { marginBottom: spacing.lg },
+    chipSelected: { backgroundColor: colors.ink },
+  chipDot: { width: 10, height: 10, borderRadius: 5 },
+  chipText: { fontSize: 14, color: colors.text, fontWeight: '500' },
+  chipTextSelected: { color: colors.onInk },
+  section: { marginBottom: 20 },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.4,
+    fontSize: 14,
+    fontWeight: '600',
     color: colors.textMuted,
     marginBottom: 8,
     marginLeft: spacing.xs,
@@ -636,8 +682,6 @@ const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
   cardOverflow: { overflow: 'visible' },
@@ -648,12 +692,13 @@ const useStyles = createStyles((colors) => ({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: 13,
-    minHeight: 50,
+    minHeight: 54,
   },
   rowLeft: { alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1 },
-  rowLabel: { fontSize: 16, color: colors.text, fontWeight: '500' },
+  rowLabel: { fontSize: 16, color: colors.text, fontWeight: '400' },
   rowSubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  disclosureValue: { flex: 1, textAlign: 'right' },
   rowValue: { fontSize: 15, color: colors.textMuted },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline, marginLeft: spacing.lg },
   field: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: 8 },
@@ -663,28 +708,28 @@ const useStyles = createStyles((colors) => ({
     color: colors.text,
     backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
   },
   inputFocused: {
-    borderColor: colors.primary,
+    borderColor: colors.accentText,
     backgroundColor: colors.surface,
   },
   inputMultiline: { minHeight: 88, textAlignVertical: 'top' },
-  segmented: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, padding: 3 },
-  segment: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: radius.pill },
+  segmented: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 3 },
+  segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 9 },
   segmentActive: { backgroundColor: colors.ink },
-  segmentIndicator: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: radius.pill, backgroundColor: colors.ink },
+  segmentIndicator: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 9, backgroundColor: colors.ink },
   segmentText: { fontSize: 14, color: colors.textMuted, fontWeight: '600' },
-  segmentTextActive: { color: colors.onInk, fontWeight: '700' },
+  segmentTextActive: { color: colors.onInk },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepperButton: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -698,7 +743,7 @@ const useStyles = createStyles((colors) => ({
     backgroundColor: colors.bg,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.accentText,
     paddingVertical: 4,
     paddingHorizontal: 6,
   },
@@ -708,8 +753,8 @@ const useStyles = createStyles((colors) => ({
   emptyIcon: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.primarySoft,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,

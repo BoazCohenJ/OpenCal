@@ -20,7 +20,7 @@ export function DialogHeader({ navigation, options, route, back }: NativeStackHe
   const styles = useStyles();
   const { colors } = useTheme();
   const title = getHeaderTitle(options, route.name);
-  const tintColor = colors.primary;
+  const tintColor = colors.accentText;
   const left = options.headerLeft?.({ tintColor, canGoBack: !!back });
   const right = options.headerRight?.({ tintColor, canGoBack: !!back });
   return (
@@ -105,7 +105,7 @@ const useStyles = createStyles((colors) => ({
   side: { width: 90, flexDirection: 'row', alignItems: 'center' },
   sideRight: { justifyContent: 'flex-end' },
   title: { flex: 1, textAlign: 'center', fontFamily: fonts.display, fontSize: 19, color: colors.text },
-  close: { fontSize: 16, color: colors.primary },
+  close: { fontSize: 16, color: colors.accentText },
   body: {
     flex: 1,
     width: '100%',

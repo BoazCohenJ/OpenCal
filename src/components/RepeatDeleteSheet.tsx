@@ -43,7 +43,7 @@ export function RepeatDeleteSheet({
     >
       {event && item ? (
         <View style={styles.body}>
-          <View style={[styles.card, { borderLeftColor: color }]}>
+          <View style={styles.card}>
             <View style={[styles.glyph, { backgroundColor: softBg(color) }]}>
               <EventGlyph value={event.emoji} fallback="event" size={20} color={deepText(color)} />
             </View>
@@ -74,12 +74,11 @@ const useStyles = createStyles((colors) => ({
     gap: 12,
     padding: 12,
     borderRadius: radius.md,
-    borderLeftWidth: 4,
     backgroundColor: colors.bg,
   },
   glyph: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   cardText: { flex: 1, gap: 2 },
   title: { fontSize: 17, fontFamily: fonts.display, color: colors.text },
   meta: { fontSize: 13, color: colors.textMuted },
-  question: { fontSize: 13, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.4, marginTop: 4 },
+  question: { fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: 4 },
 }));

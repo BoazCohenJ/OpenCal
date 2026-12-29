@@ -48,6 +48,6 @@ const useStyles = createStyles((colors) => ({
   total: { fontFamily: fonts.display, fontSize: 26, color: colors.text },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   unit: { alignItems: 'center', gap: 4 },
-  unitLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.4 },
+  unitLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 }));

@@ -1,6 +1,6 @@
 import { addYears, endOfDay, startOfDay } from 'date-fns';
 import React, { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { OptionalDateButton } from '../components/DateTimeField';
 import { Button, Chip, ColorDot, EmptyState, HeaderButton } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
@@ -40,7 +40,6 @@ const EventRow = React.memo(function EventRow({ row, cal, color, onOpen }: {
       onPress={() => onOpen(e)}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.item,
-        { borderLeftColor: color },
         hovered && styles.itemHover,
         pressed && { opacity: 0.85 },
       ]}
@@ -50,14 +49,9 @@ const EventRow = React.memo(function EventRow({ row, cal, color, onOpen }: {
         <Text style={styles.itemTitle} numberOfLines={1}>
           {eventLabel(e)}
         </Text>
-        {e.recurrenceRule ? (
-          <View style={styles.badge}>
-            <Icon name="repeat" size={12} color={colors.textMuted} />
-          </View>
-        ) : null}
         {paused ? (
           <View style={[styles.badge, styles.pausedBadge]}>
-            <Icon name="pause" size={11} color={colors.primary} />
+            <Icon name="pause" size={11} color={colors.accentText} />
             <Text style={styles.pausedText}>Paused</Text>
           </View>
         ) : null}
@@ -68,10 +62,12 @@ const EventRow = React.memo(function EventRow({ row, cal, color, onOpen }: {
           {cal?.name ?? 'No calendar'} · {e.recurrenceRule ? describeRRule(e.recurrenceRule, start) : formatRange(start, end, e.isAllDay)}
         </Text>
       </View>
-      <Text style={styles.itemNext} numberOfLines={1}>
-        {next ? `Next: ${formatRange(next.start, next.end, e.isAllDay)}` : 'Past'}
-        {e.location ? `  ·  ${e.location}` : ''}
-      </Text>
+      {/* A one-off event's date is on the line above already. */}
+      {!next || e.recurrenceRule || e.location ? (
+        <Text style={styles.itemNext} numberOfLines={1}>
+          {[!next ? 'Past' : e.recurrenceRule ? `Next: ${formatRange(next.start, next.end, e.isAllDay)}` : null, e.location].filter(Boolean).join('  ·  ')}
+        </Text>
+      ) : null}
       {e.tags.length ? <Text style={styles.tags}>{e.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
     </Pressable>
   );
@@ -185,7 +181,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
     <View style={styles.screen}>
       <View style={styles.filters}>
         <View style={[styles.searchBox, searchFocused && styles.searchBoxFocused]}>
-          <Icon name="search" size={17} color={searchFocused ? colors.primary : colors.textFaint} />
+          <Icon name="search" size={17} color={searchFocused ? colors.accentText : colors.textFaint} />
           <TextInput
             value={search}
             onChangeText={setSearch}
@@ -290,7 +286,7 @@ const useStyles = createStyles((colors) => ({
     paddingHorizontal: 14,
     minHeight: 44,
   },
-  searchBoxFocused: { borderColor: colors.primary },
+  searchBoxFocused: { borderColor: colors.accentText },
   searchInput: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 9 },
   searchClear: {
     width: 24,
@@ -304,15 +300,12 @@ const useStyles = createStyles((colors) => ({
   dateRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 },
   summary: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-  clear: { fontSize: 13, color: colors.primary, fontWeight: '600' },
+  clear: { fontSize: 13, color: colors.accentText, fontWeight: '600' },
   emptyAction: { marginTop: spacing.sm },
   list: { padding: spacing.lg, gap: 10, paddingBottom: 48 },
   item: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderLeftWidth: 5,
     padding: 14,
     gap: 4,
   },
@@ -321,9 +314,9 @@ const useStyles = createStyles((colors) => ({
   itemTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surfaceAlt, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   pausedBadge: { backgroundColor: colors.primarySoft },
-  pausedText: { fontSize: 12, color: colors.primary, fontWeight: '600' },
+  pausedText: { fontSize: 12, color: colors.accentText, fontWeight: '600' },
   itemMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   itemMeta: { flex: 1, fontSize: 13, color: colors.textMuted },
   itemNext: { fontSize: 13, color: colors.text },
-  tags: { fontSize: 12, color: colors.primary, marginTop: 2 },
+  tags: { fontSize: 12, color: colors.accentText, marginTop: 2 },
 }));

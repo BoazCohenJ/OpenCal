@@ -6,7 +6,7 @@ import { EventGlyph, eventIconKey, Icon } from '../components/Icon';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles } from '../theme';
-import { readableOn } from '../utils/color';
+import { deepText, softBg } from '../utils/color';
 import { atMinutes, dayKey, formatTime, minutesSinceMidnight } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 import { DraftBlock, type DraftProps } from './draft';
@@ -18,13 +18,13 @@ import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, measuredWidth, NowLin
 function EventContent({ occ, height, selectionMode, selected }: { occ: Occurrence; height: number; selectionMode: boolean; selected: boolean }) {
   const styles = useStyles();
   const tall = height >= 44;
-  const fg = readableOn(occ.color);
+  const fg = deepText(occ.color);
   return (
     <View style={[styles.blockInner, tall && styles.blockInnerTall]}>
       {selectionMode ? <SelectionCheckbox color={occ.color} checked={selected} /> : null}
       <View style={styles.blockBody}>
         <View style={styles.titleRow}>
-          {eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={13} color={fg} /> : null}
+          {eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={14} color={fg} /> : null}
           <Text numberOfLines={tall ? 2 : 1} style={[styles.blockTitle, { color: fg }]}>
             {eventLabel(occ.event)}
           </Text>
@@ -51,8 +51,8 @@ const DayBlock = React.memo(function DayBlock({ occ, top, height, left, width, s
   const styles = useStyles();
   return (
     <SelectableBlock
-      style={[styles.block, { top, height: height - 2, left, width, backgroundColor: occ.color }]}
-      selectedStyle={[styles.blockSelected, { borderColor: readableOn(occ.color) }]}
+      style={[styles.block, { top, height: height - 2, left, width, backgroundColor: softBg(occ.color) }]}
+      selectedStyle={[styles.blockSelected, { borderColor: occ.color }]}
       selected={selected}
       selectionMode={selectionMode}
       drag={handlers.drag}
@@ -164,7 +164,6 @@ export const DayView = React.memo(function DayView({
     <View style={styles.container}>
       {allDay.length > 0 ? (
         <View style={styles.allDay}>
-          <Text style={styles.allDayLabel}>ALL DAY</Text>
           <View style={styles.allDayList}>
             {allDay.map((o) => {
               const span = spanInfo(o, date);
@@ -258,8 +257,7 @@ export const DayView = React.memo(function DayView({
 
 const useStyles = createStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
-  allDay: { padding: 12, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  allDayLabel: { fontSize: 10, fontWeight: '700', color: colors.textFaint, letterSpacing: 1.4 },
+  allDay: { paddingLeft: GUTTER_WIDTH + 2, paddingRight: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   allDayList: { gap: 4 },
   grid: { flexDirection: 'row' },
   // Clicking empty time shouldn't leave a focus ring around the whole column.
@@ -278,7 +276,7 @@ const useStyles = createStyles((colors) => ({
   blockInnerTall: { alignItems: 'flex-start', paddingVertical: 3 },
   blockBody: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  blockTitle: { flexShrink: 1, fontSize: 13, fontWeight: '700' },
-  inlineTime: { fontSize: 11, fontWeight: '600', opacity: 0.85, fontVariant: ['tabular-nums'] },
-  blockMeta: { fontSize: 11, fontWeight: '600', marginTop: 2, opacity: 0.9, fontVariant: ['tabular-nums'] },
+  blockTitle: { flexShrink: 1, fontSize: 14, fontWeight: '600' },
+  inlineTime: { fontSize: 12, fontWeight: '400', fontVariant: ['tabular-nums'] },
+  blockMeta: { fontSize: 12, fontWeight: '400', marginTop: 2, fontVariant: ['tabular-nums'] },
 }));
