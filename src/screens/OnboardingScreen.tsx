@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
+import { FeatureIllustration, type FeatureIllustrationKey, PageHeroIllustration, WelcomeHero } from '../components/OnboardingIllustrations';
 import { Button, PressableScale, Segmented } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { RootStackParamList, ScreenProps } from '../navigation/types';
@@ -13,24 +14,24 @@ import { createStyles, fonts, radius, spacing, useTheme, type ThemeMode } from '
 const COLUMN = 520;
 
 interface Feature {
-  icon: IconName;
+  illustration: FeatureIllustrationKey;
   title: string;
   text: string;
 }
 
 const ADDING: Feature[] = [
   {
-    icon: 'plus',
+    illustration: 'tap-slot',
     title: 'Tap an empty time',
     text: 'An event appears there. Drag it to move it, or its handles to change the length.',
   },
   {
-    icon: 'sparkles',
+    illustration: 'quick-add',
     title: 'Or press + and type',
     text: 'Write “Lunch with Dana Fri 1pm at Cafe X” and OpenCal fills in the rest.',
   },
   {
-    icon: 'stamp',
+    illustration: 'stamps',
     title: 'Stamps',
     text: 'Save events you add often, like coffee or gym, and drop one on any free slot.',
   },
@@ -38,17 +39,17 @@ const ADDING: Feature[] = [
 
 const DIFFERENT: Feature[] = [
   {
-    icon: 'pause',
+    illustration: 'pause-repeat',
     title: 'Pause a repeat',
     text: 'Skip a holiday or school break. The repeat picks up again on its own.',
   },
   {
-    icon: 'moon',
+    illustration: 'quiet-time',
     title: 'Quiet time',
     text: 'Schedule silent or Do Not Disturb windows like events.',
   },
   {
-    icon: 'alarm-clock',
+    illustration: 'alarms',
     title: 'Alarms',
     text: 'Turn any reminder into an alarm that rings until you dismiss or snooze it.',
   },
@@ -126,14 +127,14 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
 
   const pages = [
     <View key="welcome" style={styles.centerPage}>
-      <Logo size={132} variant="tile" />
+      <WelcomeHero />
       <Text style={styles.hero}>Welcome to OpenCal</Text>
       <Text style={styles.lead}>
         A calendar that lives on your phone. No account, no ads, no Google services.
       </Text>
     </View>,
-    <FeaturePage key="adding" title="Add events your way" features={ADDING} />,
-    <FeaturePage key="different" title="Things most calendars don’t do" features={DIFFERENT} />,
+    <FeaturePage key="adding" variant="adding" title="Add events your way" features={ADDING} />,
+    <FeaturePage key="different" variant="different" title="Things most calendars don’t do" features={DIFFERENT} />,
     <View key="yours" style={styles.page}>
       <Text style={styles.title}>Pick a look</Text>
       <Segmented<ThemeMode>
@@ -169,13 +170,13 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
     <View key="start" style={styles.page}>
       <Text style={styles.title}>Bring your calendar along</Text>
       <ChoiceCard
-        icon="calendar"
+        illustration="import-ics"
         title="Import events"
         text="From Google Calendar, Apple Calendar or Outlook (.ics files), or restore an OpenCal backup."
         onPress={() => finish('ImportExport')}
       />
       <ChoiceCard
-        icon="repeat"
+        illustration="sync-server"
         title="Sync with your own server"
         text="Keep several devices in step, and let an AI assistant add events for you."
         onPress={() => finish('Sync')}
@@ -186,8 +187,17 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.topBar}>
+        <View style={styles.topLeft}>
+          {page > 0 ? <Logo size={28} variant="tile" /> : null}
+        </View>
         {!last ? (
-          <Pressable accessibilityRole="button" onPress={() => finish()} hitSlop={12} style={({ pressed }) => pressed && styles.pressed}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => finish()}
+            hitSlop={12}
+            android_ripple={{ color: colors.surfaceAlt, borderless: true }}
+            style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}
+          >
             <Text style={styles.skip}>Skip</Text>
           </Pressable>
         ) : null}
@@ -233,58 +243,115 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
   );
 }
 
-function FeaturePage({ title, features }: { title: string; features: Feature[] }) {
+function FeaturePage({
+  variant,
+  title,
+  features,
+}: {
+  variant: 'adding' | 'different';
+  title: string;
+  features: Feature[];
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const [activeIndex, setActiveIndex] = useState(0);
   return (
     <View style={styles.page}>
       <Text style={styles.title}>{title}</Text>
-      {features.map((f) => (
-        <View key={f.title} style={styles.feature}>
-          <View style={styles.featureIcon}>
-            <Icon name={f.icon} size={22} color={colors.accentText} />
-          </View>
-          <View style={styles.featureBody}>
-            <Text style={styles.featureTitle}>{f.title}</Text>
-            <Text style={styles.featureText}>{f.text}</Text>
-          </View>
-        </View>
-      ))}
+      <PageHeroIllustration variant={variant} activeIndex={activeIndex} />
+      <View style={styles.featureList}>
+        {features.map((f, idx) => {
+          const active = idx === activeIndex;
+          return (
+            <View key={f.title} style={[styles.featureCardWrap, active && styles.featureCardActive]}>
+              <Pressable
+                onPress={() => setActiveIndex(idx)}
+                android_ripple={{ color: colors.surfaceAlt }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [styles.featureCard, pressed && styles.featureCardPressed]}
+              >
+                <FeatureIllustration kind={f.illustration} size={52} active={active} />
+                <View style={styles.featureBody}>
+                  <Text style={styles.featureTitle}>{f.title}</Text>
+                  <Text style={styles.featureText}>{f.text}</Text>
+                </View>
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-function ChoiceCard({ icon, title, text, onPress }: { icon: IconName; title: string; text: string; onPress: () => void }) {
+function ChoiceCard({
+  illustration,
+  title,
+  text,
+  onPress,
+}: {
+  illustration: FeatureIllustrationKey;
+  title: string;
+  text: string;
+  onPress: () => void;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={title} onPress={onPress} scaleTo={0.98} style={[styles.card, styles.choice]}>
-      <View style={styles.featureIcon}>
-        <Icon name={icon} size={22} color={colors.accentText} />
-      </View>
-      <View style={styles.featureBody}>
-        <Text style={styles.featureTitle}>{title}</Text>
-        <Text style={styles.featureText}>{text}</Text>
-      </View>
-      <Icon name="chevron-right" size={20} color={colors.textFaint} />
-    </PressableScale>
+    <View style={styles.choiceWrap}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={onPress}
+        scaleTo={0.98}
+        android_ripple={{ color: colors.surfaceAlt }}
+        style={[styles.card, styles.choice]}
+      >
+        <FeatureIllustration kind={illustration} size={52} />
+        <View style={styles.featureBody}>
+          <Text style={styles.featureTitle}>{title}</Text>
+          <Text style={styles.featureText}>{text}</Text>
+        </View>
+        <Icon name="chevron-right" size={20} color={colors.textFaint} />
+      </PressableScale>
+    </View>
   );
 }
 
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
-  topBar: { height: 48, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: spacing.xl },
+  topBar: { height: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.xl },
+  topLeft: { width: 28, height: 28, justifyContent: 'center' },
+  skipButton: { paddingVertical: spacing.xs, borderRadius: radius.sm },
   skip: { fontSize: 16, fontWeight: '600', color: colors.textMuted },
   pressed: { opacity: 0.5 },
   pager: { flex: 1 },
-  pageScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
+  pageScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
   column: { width: '100%', maxWidth: COLUMN, alignSelf: 'center' },
-  page: { gap: spacing.lg },
+  page: { gap: spacing.md },
   centerPage: { alignItems: 'center', gap: spacing.lg },
   hero: { fontFamily: fonts.displayBold, fontSize: 34, lineHeight: 40, color: colors.text, textAlign: 'center', marginTop: spacing.md },
   lead: { fontSize: 17, lineHeight: 25, color: colors.textMuted, textAlign: 'center' },
-  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.text },
-  feature: { flexDirection: 'row', gap: spacing.lg, alignItems: 'flex-start' },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.text },
+  featureList: { gap: spacing.sm },
+  featureCardWrap: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  featureCardActive: {
+    borderColor: colors.primary,
+  },
+  featureCard: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  featureCardPressed: { backgroundColor: colors.surfaceAlt },
   featureIcon: {
     width: 44,
     height: 44,
@@ -294,8 +361,8 @@ const useStyles = createStyles((colors) => ({
     justifyContent: 'center',
   },
   featureBody: { flex: 1, gap: 2 },
-  featureTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
-  featureText: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  featureTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+  featureText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -304,6 +371,7 @@ const useStyles = createStyles((colors) => ({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  choiceWrap: { borderRadius: radius.lg, overflow: 'hidden' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   bottomBar: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.lg },
