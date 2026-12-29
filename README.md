@@ -20,7 +20,7 @@
   reminders to the minute, calendar defaults and custom colors, all real footage from the app.
 </p>
 
-https://github.com/user-attachments/assets/96c68291-76bc-4ca8-a030-11c235435344
+https://github.com/user-attachments/assets/0f942035-09ca-46ce-8a8f-05e68df623d6
 
 <p align="center">
   <img src="docs/screenshots/month.png" width="24%" alt="Month view" />
