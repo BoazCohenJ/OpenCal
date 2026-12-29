@@ -1,6 +1,7 @@
 import { addDays, addWeeks, isSameDay, startOfWeek } from 'date-fns';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
+import { CappedText } from './CappedText';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts } from '../theme';
 import { formatFullDay, formatWeekdayShort, parseDayKey, WEEK_STARTS_ON } from '../utils/dates';
@@ -90,20 +91,20 @@ export const WeekStrip = React.memo(function WeekStrip({
               accessibilityLabel={`${formatFullDay(date)}, ${count} ${count === 1 ? 'event' : 'events'}`}
               style={({ pressed }) => [styles.day, pressed && styles.pressed]}
             >
-              <Text style={[styles.weekday, selected && styles.weekdaySelected]} maxFontSizeMultiplier={1.2}>
+              <CappedText style={[styles.weekday, selected && styles.weekdaySelected]} maxFontSizeMultiplier={1.2}>
                 {formatWeekdayShort(date)}
-              </Text>
+              </CappedText>
               {/* A new view when it changes kind: Android can draw a background added later with square corners. */}
               <View
                 key={`${selected}${isToday}`}
                 style={[styles.badge, isToday && styles.badgeToday, selected && (isToday ? styles.badgeTodaySelected : styles.badgeSelected)]}
               >
-                <Text
+                <CappedText
                   style={[styles.number, selected && !isToday && styles.numberSelected, selected && isToday && styles.numberToday]}
                   maxFontSizeMultiplier={1.2}
                 >
                   {date.getDate()}
-                </Text>
+                </CappedText>
               </View>
               <View style={styles.dots}>
                 {dots.map((color) => (

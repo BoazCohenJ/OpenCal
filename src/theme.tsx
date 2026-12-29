@@ -17,7 +17,6 @@ const light = {
   /** Strong neutral used for selected segments and high-emphasis cards. */
   ink: '#101317',
   onInk: '#FFFFFF',
-  onInkMuted: 'rgba(255, 255, 255, 0.7)',
   /** A fill, never a text color: yellow can't be read on white. Text and icons use `accentText`. */
   primary: '#FFC91F',
   primarySoft: '#FFF0BF',
@@ -47,7 +46,6 @@ const dark: Palette = {
   textFaint: '#79828F',
   ink: '#F1F3F6',
   onInk: '#101317',
-  onInkMuted: 'rgba(16, 19, 23, 0.7)',
   primary: '#FFCF33',
   primarySoft: '#3B3214',
   onPrimary: '#101317',

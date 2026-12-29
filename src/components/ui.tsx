@@ -13,6 +13,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { CappedText } from './CappedText';
 import { createStyles, fonts, type Palette, radius, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
 import { animateNextLayout } from '../utils/motion';
@@ -93,9 +94,9 @@ export function Button({
       disabled={disabled}
       scaleTo={0.97}
       containerStyle={{ flex, alignSelf }}
-      style={[styles.button, small && styles.buttonSmall, { backgroundColor: palette.bg }, disabled && styles.disabled, visual]}
+      style={[styles.button, small && styles.buttonSmall, flex !== undefined && styles.buttonFill, { backgroundColor: palette.bg }, disabled && styles.disabled, visual]}
     >
-      <Text maxFontSizeMultiplier={1.3} style={[styles.buttonText, small && styles.buttonTextSmall, { color: palette.fg }]}>{title}</Text>
+      <CappedText maxFontSizeMultiplier={1.3} style={[styles.buttonText, small && styles.buttonTextSmall, { color: palette.fg }]}>{title}</CappedText>
     </PressableScale>
   );
 }
@@ -143,7 +144,7 @@ export function HeaderButton({ title, onPress, bold = false }: { title: string; 
     <Pressable
       onPress={onPress}
       hitSlop={10}
-      style={({ pressed, hovered }: PressState) => [styles.headerButton, hovered && styles.headerButtonHover, pressed && styles.pressed]}
+      style={({ pressed, hovered }: PressState) => [styles.headerButton, Platform.OS === 'web' ? styles.headerTextButtonWeb : styles.headerTextButton, hovered && styles.headerButtonHover, pressed && styles.pressed]}
     >
       <Text style={styles.headerButtonText}>{title}</Text>
     </Pressable>
@@ -185,6 +186,7 @@ export function Chip({
         <View style={[styles.chipDot, { backgroundColor: color }]} />
       ) : null}
       <Text
+        numberOfLines={1}
         style={[
           styles.chipText,
           selected && styles.chipTextSelected,
@@ -328,7 +330,7 @@ export function TextField({ onFocus, onBlur, ...props }: TextInputProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
-    <TextInput
+    <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
       placeholderTextColor={colors.textFaint}
       {...props}
       onFocus={(e) => {
@@ -385,16 +387,19 @@ export function InfoCard({ text, top }: { text: string; top: number }) {
 }
 
 /** The app's switch: a dark thumb on yellow when on, since white wouldn't show. */
-export function Toggle({ value, onValueChange }: { value: boolean; onValueChange: (v: boolean) => void }) {
-  const { colors } = useTheme();
+export function Toggle({ label, value, onValueChange }: { label: string; value: boolean; onValueChange: (v: boolean) => void }) {
+  const { colors, scheme } = useTheme();
+  // A black knob would vanish into a dark card, where it sticks out past the track.
+  const on = scheme === 'dark' ? '#FFFFFF' : colors.onPrimary;
   return (
     <Switch
+      accessibilityLabel={label}
       value={value}
       onValueChange={onValueChange}
       trackColor={{ true: colors.primary, false: colors.border }}
-      thumbColor={value ? colors.onPrimary : '#FFFFFF'}
+      thumbColor={value ? on : '#FFFFFF'}
       // The web Switch has its own prop for the color when on.
-      {...(Platform.OS === 'web' ? { activeThumbColor: colors.onPrimary } : null)}
+      {...(Platform.OS === 'web' ? { activeThumbColor: on } : null)}
     />
   );
 }
@@ -428,7 +433,7 @@ export function SwitchRow({
         )}
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      <Toggle value={value} onValueChange={onValueChange} />
+      <Toggle label={label} value={value} onValueChange={onValueChange} />
       {info?.open ? <InfoCard text={info.text} top={rowHeight} /> : null}
     </View>
   );
@@ -572,7 +577,7 @@ export function Stepper({
       </Pressable>
       {draft !== null ? (
         <View style={styles.stepperEdit}>
-          <TextInput
+          <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             value={draft}
             onChangeText={(t) => {
               const digits = t.replace(/[^0-9]/g, '');
@@ -618,7 +623,7 @@ export function EmptyState({ icon, title, subtitle, children }: { icon: IconName
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySubtitle}>{subtitle}</Text> : null}
-      {children}
+      {children ? <View style={styles.emptyAction}>{children}</View> : null}
     </View>
   );
 }
@@ -657,14 +662,18 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Buttons sharing a row stay equally tall when one of them wraps.
+  buttonFill: { flexGrow: 1 },
   buttonSmall: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10 },
-  buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   buttonTextSmall: { fontSize: 14 },
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerButtonWeb: { marginRight: 12 },
+  headerTextButtonWeb: { marginHorizontal: 8 },
+  headerTextButton: { marginRight: 8 },
   headerButton: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: radius.sm },
   headerButtonHover: { backgroundColor: colors.surfaceAlt },
   headerButtonText: { fontSize: 16, color: colors.accentText, fontWeight: '500' },
@@ -678,10 +687,12 @@ const useStyles = createStyles((colors) => ({
     borderWidth: 1,
     borderColor: 'transparent',
     backgroundColor: colors.surfaceAlt,
+    // A long calendar or tag name is cut short instead of running off the card.
+    maxWidth: 260,
   },
     chipSelected: { backgroundColor: colors.ink },
   chipDot: { width: 10, height: 10, borderRadius: 5 },
-  chipText: { fontSize: 14, color: colors.text, fontWeight: '500' },
+  chipText: { flexShrink: 1, fontSize: 14, color: colors.text, fontWeight: '500' },
   chipTextSelected: { color: colors.onInk },
   section: { marginBottom: 20 },
   sectionTitle: {
@@ -708,7 +719,7 @@ const useStyles = createStyles((colors) => ({
   },
   rowLeft: { alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1 },
-  rowLabel: { fontSize: 16, color: colors.text, fontWeight: '400' },
+  rowLabel: { fontSize: 16, color: colors.text, fontWeight: '400', textAlign: 'left' },
   rowSubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
   disclosureValue: { flex: 1, textAlign: 'right' },
   rowValue: { fontSize: 15, color: colors.textMuted },
@@ -772,5 +783,6 @@ const useStyles = createStyles((colors) => ({
     marginBottom: spacing.xs,
   },
   emptyTitle: { fontSize: 22, fontFamily: fonts.display, color: colors.text, textAlign: 'center' },
+  emptyAction: { marginTop: spacing.sm },
   emptySubtitle: { fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 20 },
 }));

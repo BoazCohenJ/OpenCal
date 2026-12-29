@@ -1,6 +1,7 @@
 import { addDays, isSameDay } from 'date-fns';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { COMPACT_MAX_SCALE, SpanBar, SPAN_LANE_HEIGHT } from '../components/SpanBar';
 import { EventGlyph, eventIconKey } from '../components/Icon';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
@@ -13,19 +14,30 @@ import { DraftBlock, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
 import { layoutSpans, layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress } from './layout';
 import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
-import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
+import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, gridTextScale, linesIn, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
 const MAX_SPAN_LANES = 4;
+const TEXT_LINE = 13;
+const BLOCK_PAD = 2;
+/** Narrowest block (px) that still fits a few letters. */
+const MIN_TEXT_WIDTH = 24;
+/** About how wide a letter of a block's text is. */
+const LETTER = 6;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
 /** One event in a day column. Memoized, so an edit or a swipe draws only the blocks that changed. */
 const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width, selected, selectionMode, handlers, offset }: BlockProps) {
   const styles = useStyles();
   const fg = deepText(occ.color);
-  const tall = height > 40;
+  const icon = height > 40 && eventIconKey(occ.event.emoji) !== null;
+  const label = eventLabel(occ.event);
+  // Slightly smaller when that keeps a word whole in a narrow column ("Dentist", not "Dentis-t").
+  const longestWord = label.split(/\s+/).reduce((most, word) => Math.max(most, word.length), 0);
+  const tight = longestWord * LETTER * gridTextScale() > width - 6;
+  const lines = linesIn(height - 1 - BLOCK_PAD * 2 - (icon ? 14 : 0) - (selectionMode ? 14 : 0), TEXT_LINE, 6);
   return (
     <SelectableBlock
-      style={[styles.block, { top, height: height - 1, left, width, backgroundColor: softBg(occ.color) }]}
+      style={[styles.block, height > 30 && styles.blockTall, { top, height: height - 1, left, width, backgroundColor: softBg(occ.color) }]}
       selectedStyle={[styles.blockSelected, { borderColor: occ.color }]}
       selected={selected}
       selectionMode={selectionMode}
@@ -41,10 +53,13 @@ const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width,
           <SelectionCheckbox color={occ.color} checked={selected} size={13} />
         </View>
       ) : null}
-      {tall && eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
-      <Text numberOfLines={tall ? 3 : 1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockText, { color: fg }]}>
-        {eventLabel(occ.event)}
-      </Text>
+      {icon ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
+      {/* Four events at once leave each a sliver: color only, a tap still opens it. */}
+      {width >= MIN_TEXT_WIDTH ? (
+        <CappedText numberOfLines={lines} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockText, tight && styles.blockTextTight, { color: fg }]}>
+          {label}
+        </CappedText>
+      ) : null}
     </SelectableBlock>
   );
 });
@@ -162,10 +177,10 @@ export const WeekView = React.memo(function WeekView({
               onPress={() => onPressDay(day)}
               accessibilityLabel={`Open ${formatFullDay(day)}`}
             >
-              <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatWeekdayShort(day)}</Text>
+              <CappedText style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatWeekdayShort(day)}</CappedText>
               {/* A new view when a reused page becomes this week: Android draws a background added later with square corners. */}
               <View key={isToday ? 'today' : 'day'} style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
-                <Text style={[styles.dateText, isToday && styles.dateTextToday]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{day.getDate()}</Text>
+                <CappedText style={[styles.dateText, isToday && styles.dateTextToday]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{day.getDate()}</CappedText>
               </View>
             </Pressable>
           );
@@ -175,7 +190,7 @@ export const WeekView = React.memo(function WeekView({
       {spans.segments.length > 0 ? (
         <View style={styles.allDayRow}>
           <View style={[styles.allDayGutter, { width: GUTTER_WIDTH }]}>
-            <Text maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={styles.allDayLabel}>All day</Text>
+            <CappedText maxFontSizeMultiplier={1} numberOfLines={1} style={styles.allDayLabel}>All day</CappedText>
           </View>
           <View style={styles.allDayBars}>
             <View style={{ height: spanLanes * SPAN_LANE_HEIGHT }}>
@@ -192,7 +207,7 @@ export const WeekView = React.memo(function WeekView({
                   />
                 ))}
             </View>
-            {hiddenSpans > 0 ? <Text maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={styles.more}>+{hiddenSpans} more</Text> : null}
+            {hiddenSpans > 0 ? <CappedText maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={styles.more}>+{hiddenSpans} more</CappedText> : null}
           </View>
         </View>
       ) : null}
@@ -226,6 +241,7 @@ export const WeekView = React.memo(function WeekView({
                   >
                     <Pressable
                       style={[StyleSheet.absoluteFill, styles.slot]}
+                      accessibilityLabel={`Add event on ${formatFullDay(day)}`}
                       onPress={(e) =>
                         selectionMode ? done() : onPressSlot(atMinutes(day, slotMinutesFromPress(e)), { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
                       }
@@ -331,8 +347,11 @@ const useStyles = createStyles((colors) => ({
   weekendColumn: { backgroundColor: colors.weekend },
   todayColumn: { backgroundColor: colors.todayTint },
   raisedColumn: { zIndex: 5 },
-  block: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: 2, justifyContent: 'center', overflow: 'hidden' },
+  block: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: BLOCK_PAD, justifyContent: 'center', overflow: 'hidden' },
+  // From the top, so a long event says what it is where it starts.
+  blockTall: { justifyContent: 'flex-start' },
   blockSelected: { borderWidth: 2 },
   checkboxCorner: { alignSelf: 'flex-end', marginBottom: 1 },
-  blockText: { fontSize: 11, fontWeight: '500' },
+  blockTextTight: { fontSize: 10, letterSpacing: -0.2 },
+  blockText: { fontSize: 11, lineHeight: TEXT_LINE, fontWeight: '500', includeFontPadding: false },
 }));

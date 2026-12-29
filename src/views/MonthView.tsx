@@ -1,6 +1,7 @@
 import { addDays, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { EventPill } from '../components/EventPill';
 import { COMPACT_LANE_HEIGHT, COMPACT_MAX_SCALE, DESKTOP_LANE_HEIGHT, SpanBar } from '../components/SpanBar';
 import { getSetting, setSetting } from '../services/database';
@@ -43,7 +44,7 @@ interface DayCellProps {
   list: Occurrence[];
   shown: number;
   more: number;
-  /** Room left for the bars that run across the week. */
+  /** Room left for the bars that run across this day. */
   barsHeight: number;
   onPressDay: (d: Date) => void;
 }
@@ -60,12 +61,12 @@ const DayCell = React.memo(
       >
         {/* A new view when today moves here: Android can draw a background added later with square corners. */}
         <View key={isToday ? 'today' : 'day'} style={[styles.dayBadge, desktop && styles.dayBadgeDesktop, isToday && styles.dayBadgeToday]}>
-          <Text
+          <CappedText
             maxFontSizeMultiplier={COMPACT_MAX_SCALE}
             style={[styles.dayText, desktop && styles.dayTextDesktop, !d.inMonth && styles.dayTextOutside, isToday && styles.dayTextToday]}
           >
             {d.dayNum}
-          </Text>
+          </CappedText>
         </View>
         {/* Events here are only a preview: a tap anywhere in the cell opens the day. */}
         <View style={[styles.events, { marginTop: barsHeight }]} pointerEvents="none">
@@ -73,9 +74,9 @@ const DayCell = React.memo(
             <EventPill key={i} occ={o} variant="soft" compact />
           ))}
           {more > 0 ? (
-            <Text numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.more, desktop && { fontSize: 11, lineHeight: 19 }]}>
-              +{more} more
-            </Text>
+            <CappedText numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.more, desktop && { fontSize: 11, lineHeight: 19 }]}>
+              +{more}{desktop ? ' more' : ''}
+            </CappedText>
           ) : null}
         </View>
       </Pressable>
@@ -172,7 +173,7 @@ export const MonthView = React.memo(function MonthView({
           );
           if (crowded) shownLanes--;
         }
-        return { week, shownLanes, segments: segments.filter((s) => s.lane < shownLanes), hidden: segments.filter((s) => s.lane >= shownLanes) };
+        return { week, segments: segments.filter((s) => s.lane < shownLanes), hidden: segments.filter((s) => s.lane >= shownLanes) };
       }),
     [days, spanOccs, capacity, byDay],
   );
@@ -189,11 +190,13 @@ export const MonthView = React.memo(function MonthView({
           );
         })}
       </View>
-      {weeks.map(({ week, shownLanes, segments, hidden }, wi) => (
+      {weeks.map(({ week, segments, hidden }, wi) => (
         <View key={wi} style={styles.week} onLayout={wi === 0 ? (e) => measured(e.nativeEvent.layout.height) : undefined}>
           {week.map((d, col) => {
             const list = byDay.get(d.key) ?? NO_EVENTS;
-            const room = capacity - shownLanes;
+            // Only the bars over this day take room from its events, not those elsewhere in the week.
+            const lanes = segments.reduce((most, s) => (col >= s.col && col < s.col + s.length ? Math.max(most, s.lane + 1) : most), 0);
+            const room = capacity - lanes;
             const hiddenHere = hidden.filter((h) => col >= h.col && col < h.col + h.length).length;
             // When something doesn't fit, the last row becomes the "+N more" line. Hidden bars can only be counted.
             const overflow = hiddenHere > 0 || list.length > room;
@@ -209,7 +212,7 @@ export const MonthView = React.memo(function MonthView({
                 list={list}
                 shown={shown}
                 more={more}
-                barsHeight={shownLanes * LANE}
+                barsHeight={lanes * LANE}
                 onPressDay={onPressDay}
               />
             );

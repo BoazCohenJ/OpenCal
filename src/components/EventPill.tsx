@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { CappedText } from './CappedText';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles } from '../theme';
 import { deepText, readableOn, softBg } from '../utils/color';
@@ -31,9 +32,9 @@ export const EventPill = React.memo(function EventPill({
       <Pressable onPress={onPress} hitSlop={2} style={styles.dotRow}>
         <View style={[styles.dot, { backgroundColor: occ.color }]} />
         {hasIcon && !compact ? <EventGlyph value={occ.event.emoji} size={12} color={occ.color} /> : null}
-        <Text numberOfLines={1} maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined} style={[styles.dotText, compact && styles.compactText]}>
+        <CappedText numberOfLines={1} maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined} style={[styles.dotText, compact && styles.compactText]}>
           {label}
-        </Text>
+        </CappedText>
       </Pressable>
     );
   }
@@ -49,17 +50,17 @@ export const EventPill = React.memo(function EventPill({
   const content = (
     <>
       {hasIcon ? <EventGlyph value={occ.event.emoji} size={big ? 12 : compact ? 9 : 14} color={fg} /> : null}
-      <Text
+      <CappedText
         numberOfLines={1}
         maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined}
         style={[styles.pillText, compact && styles.compactText, big && styles.textBig, { color: fg }]}
       >
         {label}
-      </Text>
+      </CappedText>
       {suffix ? (
-        <Text maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined} style={[styles.suffix, compact && styles.compactText, { color: fg }]}>
+        <CappedText maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined} style={[styles.suffix, compact && styles.compactText, { color: fg }]}>
           {suffix}
-        </Text>
+        </CappedText>
       ) : null}
     </>
   );
@@ -79,7 +80,7 @@ const useStyles = createStyles((colors) => ({
   suffix: { fontSize: 12, fontWeight: '700' },
   pillBig: { height: DESKTOP_BAR_HEIGHT, paddingHorizontal: 6, gap: 4, borderRadius: 5 },
   textBig: { fontSize: 12, lineHeight: 15 },
-  compactText: { fontSize: 10, lineHeight: 13, fontWeight: '500' },
+  compactText: { fontSize: 10, lineHeight: 13, includeFontPadding: false, fontWeight: '500' },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingVertical: 1 },
   dot: { width: 3, height: 10, borderRadius: 2 },
   dotText: { flex: 1, fontSize: 12, color: colors.text },

@@ -19,6 +19,7 @@ import {
 import React, { Activity, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav } from '../components/BottomNav';
 import { EventPeek } from '../components/EventPeek';
@@ -1090,9 +1091,9 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
               ]}
               onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'next' ? 1 : -1)}
             >
-              <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.25} adjustsFontSizeToFit minimumFontScale={0.7}>
+              <CappedText style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.25} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {title}
-              </Text>
+              </CappedText>
               <Icon name="chevron-down" size={20} color={colors.textMuted} />
             </Pressable>
             <Pressable
@@ -1105,9 +1106,9 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
               style={({ pressed }) => [styles.todayTarget, pressed && styles.titlePressed]}
             >
               <View key={showingToday ? 'here' : 'away'} style={[styles.todayIcon, !showingToday && styles.todayIconAway]}>
-                <Text style={[styles.todayNumber, !showingToday && styles.todayNumberAway]} maxFontSizeMultiplier={1}>
+                <CappedText style={[styles.todayNumber, !showingToday && styles.todayNumberAway]} maxFontSizeMultiplier={1}>
                   {now.getDate()}
-                </Text>
+                </CappedText>
               </View>
             </Pressable>
             <InboxButton onPress={() => navigation.navigate('Inbox')} />
@@ -1249,7 +1250,7 @@ const useStyles = createStyles((colors) => ({
   containerDesktop: { flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl, paddingVertical: 12, minHeight: 68 },
-  toolbarLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexGrow: 1, flexShrink: 1, flexBasis: 420 },
+  toolbarLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexGrow: 1, flexShrink: 1, flexBasis: 370 },
   toolbarRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   toolbarNav: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   toolbarTitleButton: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 200 },
@@ -1257,7 +1258,7 @@ const useStyles = createStyles((colors) => ({
   todayButton: { height: 36, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   todayButtonHover: { backgroundColor: colors.surfaceAlt },
   todayButtonText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  quickAdd: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, width: 200, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  quickAdd: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, width: 170, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   quickAddHover: { backgroundColor: colors.surfaceAlt },
   quickAddText: { flex: 1, fontSize: 14, color: colors.textMuted },
   quickAddKey: { fontSize: 11, fontWeight: '700', color: colors.textFaint },

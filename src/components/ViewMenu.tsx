@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CappedText } from './CappedText';
 import { useCalendarContext } from '../context/CalendarContext';
 import { DEFAULT_FOLD, type Calendar } from '../models/Calendar';
 import { BIRTHDAY_COLOR, BIRTHDAYS_CALENDAR_ID } from '../services/birthdays';
@@ -94,7 +95,7 @@ function ViewMenuContent({ onClose, onManageCalendars }: { onClose: () => void; 
                       accessibilityLabel={`${o.label} ${c.name}`}
                       style={[styles.segItem, active && styles.segItemOn]}
                     >
-                      <Text style={[styles.segText, active && styles.segTextOn]} maxFontSizeMultiplier={1.15}>{o.label}</Text>
+                      <CappedText style={[styles.segText, active && styles.segTextOn]} maxFontSizeMultiplier={1.15}>{o.label}</CappedText>
                     </Pressable>
                   );
                 })}
@@ -129,7 +130,7 @@ const useStyles = createStyles((colors) => ({
   segText: { fontSize: 13, fontWeight: '500', color: colors.textMuted },
   segTextOn: { color: colors.text },
   showAll: { marginBottom: spacing.sm, backgroundColor: colors.bg, borderRadius: radius.md, overflow: 'hidden' },
-  rowName: { flex: 1, fontSize: 16, fontWeight: '500', color: colors.text },
+  rowName: { flex: 1, fontSize: 16, textAlign: 'left', fontWeight: '500', color: colors.text },
   rowNameOff: { color: colors.textMuted },
   manage: { marginTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, borderRadius: 0 },
   manageText: { flex: 1, fontSize: 16, color: colors.text },

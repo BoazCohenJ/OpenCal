@@ -142,6 +142,7 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
                 </Text>
               </View>
               <Toggle
+                label={w.label || (w.kind === 'dnd' ? 'Do Not Disturb' : 'Quiet')}
                 value={w.enabled}
                 onValueChange={(on) => toggleWindow(w.id, on)}
               />
@@ -149,8 +150,8 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
           </View>
         ))}
         <View style={styles.windowActions}>
-          <Button small variant="secondary" title="Add quiet time" onPress={() => navigation.navigate('FocusEdit', { kind: 'quiet' })} style={styles.flex} />
-          <Button small variant="secondary" title="Add Do Not Disturb" onPress={() => navigation.navigate('FocusEdit', { kind: 'dnd' })} style={styles.flex} />
+          <Button small variant="secondary" title="+ Quiet time" onPress={() => navigation.navigate('FocusEdit', { kind: 'quiet' })} style={styles.flex} />
+          <Button small variant="secondary" title="+ Do Not Disturb" onPress={() => navigation.navigate('FocusEdit', { kind: 'dnd' })} style={styles.flex} />
         </View>
       </Section>
 
@@ -313,8 +314,8 @@ function StatusCard({
         <Icon name={icon} size={20} color={tone === 'warn' ? colors.accentText : colors.onPrimary} />
       </View>
       <View style={styles.flex}>
-        <Text style={[styles.statusTitle, tone === 'ok' && styles.statusTitleOk]}>{title}</Text>
-        {body ? <Text style={[styles.statusBody, tone === 'ok' && styles.statusBodyOk]}>{body}</Text> : null}
+        <Text style={styles.statusTitle}>{title}</Text>
+        {body ? <Text style={styles.statusBody}>{body}</Text> : null}
         {action ? <View style={styles.statusAction}>{action}</View> : null}
       </View>
     </View>
@@ -352,7 +353,7 @@ const useStyles = createStyles((colors) => ({
     gap: 14,
     padding: 16,
     borderRadius: radius.lg,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.surface,
     marginBottom: spacing.lg,
   },
   statusWarn: { backgroundColor: colors.primarySoft },
@@ -367,7 +368,5 @@ const useStyles = createStyles((colors) => ({
   statusIconWarn: { backgroundColor: colors.surface },
   statusTitle: { fontFamily: fonts.display, fontSize: 19, color: colors.text },
   statusBody: { fontSize: 14, color: colors.textMuted, marginTop: 3, lineHeight: 20 },
-  statusTitleOk: { color: colors.onInk },
-  statusBodyOk: { color: colors.onInkMuted },
   statusAction: { alignSelf: 'flex-start', marginTop: 10 },
 }));

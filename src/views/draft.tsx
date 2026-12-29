@@ -1,10 +1,12 @@
 import { addDays, addMinutes, differenceInMinutes } from 'date-fns';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { PanResponder, Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { CappedText } from '../components/CappedText';
+import { COMPACT_MAX_SCALE } from '../components/SpanBar';
 import { createStyles, shadow } from '../theme';
 import { deepText } from '../utils/color';
 import { atMinutes, formatTime } from '../utils/dates';
-import { PX_PER_MIN } from './layout';
+import { MIN_BLOCK_PX, PX_PER_MIN } from './layout';
 
 /*
  * The new-event pill drawn where an empty time was tapped. Drag it to move it (15-minute steps,
@@ -133,11 +135,11 @@ export function DraftBlock({
   });
 
   const shown = applyDrag(startMin, endMin, live);
-  const height = Math.max((shown.endMin - shown.startMin) * PX_PER_MIN - 2, 14);
+  const height = Math.max((shown.endMin - shown.startMin) * PX_PER_MIN - 2, MIN_BLOCK_PX - 2);
   const ink = deepText(draft.color);
   const showStart = atMinutes(day, shown.startMin);
   const time = `${formatTime(showStart)} – ${formatTime(addMinutes(showStart, shown.endMin - shown.startMin))}`;
-  const short = height < 36;
+  const short = height < 40;
 
   return (
     <View
@@ -145,6 +147,7 @@ export function DraftBlock({
       accessibilityLabel={`New event, ${time}`}
       style={[
         styles.pill,
+        short && styles.pillShort,
         { top: shown.startMin * PX_PER_MIN, height, left, width, borderColor: draft.color },
         live ? [styles.dragging, shadow] : null,
         live?.days ? { transform: [{ translateX: live.days * columnWidth }] } : null,
@@ -152,13 +155,13 @@ export function DraftBlock({
       ]}
     >
       <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: draft.color }]} />
-      <Text numberOfLines={short ? 1 : 2} style={[styles.label, compact && styles.labelCompact, { color: ink }]}>
+      <CappedText numberOfLines={short || height < 60 ? 1 : 2} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.label, compact && styles.labelCompact, { color: ink }]}>
         {short ? `${draft.label}, ${time}` : draft.label}
-      </Text>
+      </CappedText>
       {short ? null : (
-        <Text numberOfLines={1} style={[styles.time, compact && styles.timeCompact, { color: ink }]}>
+        <CappedText numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.time, compact && styles.timeCompact, { color: ink }]}>
           {time}
-        </Text>
+        </CappedText>
       )}
       <View {...responders.top.panHandlers} style={[styles.edge, styles.edgeTop, webCursor('ns-resize')]} accessibilityLabel="Change start time">
         <View style={[styles.grip, styles.gripTop, { borderColor: draft.color }]} />
@@ -183,11 +186,13 @@ const useStyles = createStyles((colors) => ({
     zIndex: 15,
     overflow: 'visible',
   },
+  // One line, centered: the padding would push it out.
+  pillShort: { paddingVertical: 0, justifyContent: 'center' },
   dragging: { zIndex: 30, opacity: 0.95 },
   fill: { borderRadius: 7, opacity: 0.32 },
-  label: { fontSize: 13, fontWeight: '700' },
+  label: { fontSize: 13, lineHeight: 16, includeFontPadding: false, fontWeight: '700' },
   labelCompact: { fontSize: 10.5 },
-  time: { fontSize: 11, fontWeight: '600', marginTop: 1 },
+  time: { fontSize: 11, lineHeight: 14, includeFontPadding: false, fontWeight: '600', marginTop: 1 },
   timeCompact: { fontSize: 9.5 },
   edge: { position: 'absolute', left: 0, right: 0, height: EDGE },
   edgeTop: { top: -EDGE / 2 },

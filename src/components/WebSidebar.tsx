@@ -104,6 +104,7 @@ export function WebSidebar({
           <View style={styles.showAllRow}>
             <Text style={styles.showAllText}>Show all events</Text>
             <Toggle
+              label="Show all events"
               value={showAllEvents}
               onValueChange={setShowAllEvents}
             />

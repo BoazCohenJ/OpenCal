@@ -1,6 +1,7 @@
 import { addDays, format, isSameDay, isSameMonth, startOfDay } from 'date-fns';
 import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { EventGlyph, eventIconKey, Icon } from '../components/Icon';
 import { foldOf, inFoldOf, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
@@ -80,8 +81,8 @@ const ScheduleRow = React.memo(function ScheduleRow({
         style={({ pressed }) => [styles.item, past && styles.past, pressed && styles.pressed]}
       >
         <View style={styles.time}>
-          <Text style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</Text>
-          <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</Text>
+          <CappedText style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</CappedText>
+          <CappedText style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</CappedText>
         </View>
         <View style={[styles.block, styles.foldBlock, { backgroundColor: softBg(o.color), borderColor: o.color }]}>
           <View style={styles.body}>
@@ -115,11 +116,11 @@ const ScheduleRow = React.memo(function ScheduleRow({
     >
       <View style={styles.time}>
         {allDay ? (
-          <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>All day</Text>
+          <CappedText style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>All day</CappedText>
         ) : (
           <>
-            <Text style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</Text>
-            <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</Text>
+            <CappedText style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</CappedText>
+            <CappedText style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</CappedText>
           </>
         )}
       </View>

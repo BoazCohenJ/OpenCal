@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { COMPACT_MAX_SCALE } from '../components/SpanBar';
 import { createStyles } from '../theme';
 import { minutesSinceMidnight } from '../utils/dates';
 import { HOUR_HEIGHT, PX_PER_MIN } from './layout';
 
 export const GUTTER_WIDTH = 48;
+
+/** How much the phone's text size enlarges text on the grid, whose blocks can't grow with it. */
+export const gridTextScale = (): number => Math.min(PixelRatio.getFontScale(), COMPACT_MAX_SCALE);
+
+/** How many lines of text fit in `room` px. At least one. */
+export const linesIn = (room: number, lineHeight: number, max: number): number =>
+  Math.min(max, Math.max(1, Math.floor(room / (lineHeight * gridTextScale()))));
 
 /** Lets the calendar screen line up a neighbouring page's scroll with the one on screen. */
 export interface TimeGridHandle {
@@ -30,9 +38,9 @@ export const HourGutter = React.memo(function HourGutter() {
   return (
     <View style={{ width: GUTTER_WIDTH, height: GRID_HEIGHT }}>
       {HOURS.map((h) => (
-        <Text key={h} numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.hourLabel, { top: h * HOUR_HEIGHT - 7 }]}>
+        <CappedText key={h} numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.hourLabel, { top: h * HOUR_HEIGHT - 7 }]}>
           {hourLabel(h)}
-        </Text>
+        </CappedText>
       ))}
     </View>
   );

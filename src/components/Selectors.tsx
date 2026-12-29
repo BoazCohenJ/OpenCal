@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import type { Calendar } from '../models/Calendar';
 import { createStyles, radius, useTheme } from '../theme';
 import { Icon } from './Icon';
@@ -16,6 +16,15 @@ export const CalendarSelector = React.memo(function CalendarSelector({
 }) {
   const styles = useStyles();
   const scroller = useRef<ScrollView>(null);
+  const { width } = useWindowDimensions();
+  const placed = useRef(false);
+  // Opens with the chosen calendar in sight, even when it's far along the row.
+  const reveal = (e: LayoutChangeEvent) => {
+    if (placed.current) return;
+    placed.current = true;
+    const { x, width: chip } = e.nativeEvent.layout;
+    if (x + chip > Math.min(width, 560) - 48) scroller.current?.scrollTo({ x: x - 48, animated: false });
+  };
   // A mouse wheel only scrolls vertically, so on desktop turn it into sideways scrolling for this row.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -32,7 +41,9 @@ export const CalendarSelector = React.memo(function CalendarSelector({
   return (
     <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hRow}>
       {calendars.map((c) => (
-        <Chip key={c.id} label={c.name} color={c.color} selected={c.id === value} onPress={() => onChange(c.id)} />
+        <View key={c.id} onLayout={c.id === value ? reveal : undefined}>
+          <Chip label={c.name} color={c.color} selected={c.id === value} onPress={() => onChange(c.id)} />
+        </View>
       ))}
     </ScrollView>
   );

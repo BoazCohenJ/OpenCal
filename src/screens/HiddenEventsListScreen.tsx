@@ -59,7 +59,7 @@ const EventRow = React.memo(function EventRow({ row, cal, color, onOpen }: {
       <View style={styles.itemMetaRow}>
         {cal ? <ColorDot color={cal.color} size={8} /> : null}
         <Text style={styles.itemMeta} numberOfLines={1}>
-          {cal?.name ?? 'No calendar'} · {e.recurrenceRule ? describeRRule(e.recurrenceRule, start) : formatRange(start, end, e.isAllDay)}
+          {e.recurrenceRule ? describeRRule(e.recurrenceRule, start) : formatRange(start, end, e.isAllDay)} · {cal?.name ?? 'No calendar'}
         </Text>
       </View>
       {/* A one-off event's date is on the line above already. */}
@@ -182,7 +182,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
       <View style={styles.filters}>
         <View style={[styles.searchBox, searchFocused && styles.searchBoxFocused]}>
           <Icon name="search" size={17} color={searchFocused ? colors.accentText : colors.textFaint} />
-          <TextInput
+          <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             value={search}
             onChangeText={setSearch}
             onFocus={() => setSearchFocused(true)}
@@ -262,7 +262,7 @@ export function HiddenEventsListScreen({ navigation, route }: ScreenProps<'Hidde
             title={events.length === 0 ? 'No events yet' : 'No events match these filters'}
           >
             {events.length > 0 && activeFilters > 0 ? (
-              <Button small variant="secondary" title="Clear filters" onPress={clearAll} style={styles.emptyAction} />
+              <Button small variant="secondary" title="Clear filters" onPress={clearAll} />
             ) : null}
           </EmptyState>
         }
@@ -301,7 +301,6 @@ const useStyles = createStyles((colors) => ({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 },
   summary: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
   clear: { fontSize: 13, color: colors.accentText, fontWeight: '600' },
-  emptyAction: { marginTop: spacing.sm },
   list: { padding: spacing.lg, gap: 10, paddingBottom: 48 },
   item: {
     backgroundColor: colors.surface,

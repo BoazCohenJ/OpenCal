@@ -200,7 +200,7 @@ export const ColorPicker = React.memo(function ColorPicker({
 
       <View style={styles.hexRow}>
         <Text style={styles.hexLabel}>HEX</Text>
-        <TextInput
+        <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
           value={text}
           onChangeText={onChangeText}
           onBlur={onBlur}

@@ -1,6 +1,6 @@
 import { addDays, addMinutes, differenceInCalendarDays, differenceInMinutes, endOfDay, format, setHours, startOfDay } from 'date-fns';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { ColorPicker } from '../components/ColorPicker';
 import { DateTimeField } from '../components/DateTimeField';
@@ -272,14 +272,18 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
       <View style={styles.titleWrap}>
         <View style={styles.titleRow}>
           <IconButtonTile value={form.emoji} color={eventColor} onPress={onTile} />
-          <TextInput
+          <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             style={styles.titleInput}
             placeholder="Title"
             accessibilityLabel="Title"
             placeholderTextColor={colors.textFaint}
             value={form.title}
-            onChangeText={(title) => update({ title })}
+            onChangeText={(title) => update({ title: title.replace(/\s*\n\s*/g, ' ') })}
             autoFocus={!existing && !form.title}
+            // Wraps, so a long title can be read in full. Enter still closes the keyboard.
+            multiline
+            {...(Platform.OS === 'web' ? { rows: 1 } : null)}
+            submitBehavior="blurAndSubmit"
             returnKeyType="done"
           />
         </View>
@@ -386,7 +390,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
       <Section>
         <View style={styles.detailRow}>
           <Icon name="map-pin" size={20} color={colors.textMuted} />
-          <TextInput
+          <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             style={styles.detailInput}
             placeholder="Location"
             accessibilityLabel="Location"
@@ -398,7 +402,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
         <Divider />
         <View style={[styles.detailRow, styles.notesRow]}>
           <Icon name="notes" size={20} color={colors.textMuted} />
-          <TextInput
+          <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             style={[styles.detailInput, styles.notesInput]}
             placeholder="Notes"
             accessibilityLabel="Notes"
@@ -453,7 +457,7 @@ const useStyles = createStyles((colors) => ({
   feedNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingHorizontal: 4, paddingBottom: spacing.md },
   feedNoteText: { flex: 1, fontSize: 13, color: colors.textMuted, lineHeight: 18 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: spacing.lg },
-  titleInput: { flex: 1, fontSize: 25, fontFamily: fonts.display, color: colors.text, paddingVertical: 8 },
+  titleInput: { flex: 1, fontSize: 25, lineHeight: 31, ...(Platform.OS === 'web' ? ({ fieldSizing: 'content' } as object) : null), fontFamily: fonts.display, color: colors.text, paddingVertical: 8 },
   whenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8, rowGap: 6, paddingHorizontal: spacing.lg, paddingTop: 12 },
   allDayGap: { marginTop: 12 },
   whenLabel: { fontSize: 16, fontWeight: '500', color: colors.text },

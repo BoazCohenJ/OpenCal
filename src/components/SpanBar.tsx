@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
+import { CappedText } from './CappedText';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles } from '../theme';
 import { readableOn } from '../utils/color';
@@ -49,13 +50,13 @@ export const SpanBar = React.memo(function SpanBar({
   const content = (
     <>
       {eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={big ? 12 : compact ? 9 : 10} color={fg} /> : null}
-      <Text
+      <CappedText
         numberOfLines={1}
         maxFontSizeMultiplier={COMPACT_MAX_SCALE}
         style={[styles.text, compact && styles.textCompact, big && styles.textBig, { color: fg }]}
       >
         {eventLabel(occ.event)}
-      </Text>
+      </CappedText>
     </>
   );
   const box = [styles.bar, compact && styles.barCompact, big && styles.barBig, { backgroundColor: occ.color }, shape, style];
@@ -79,7 +80,7 @@ function sameBar(a: SpanBarProps, b: SpanBarProps): boolean {
 const useStyles = createStyles(() => ({
   bar: { height: SPAN_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 4, overflow: 'hidden' },
   barCompact: { height: COMPACT_BAR_HEIGHT, paddingHorizontal: 3, gap: 2 },
-  text: { flex: 1, fontSize: 11, fontWeight: '500' },
+  text: { flex: 1, fontSize: 11, lineHeight: 14, includeFontPadding: false, fontWeight: '500' },
   textCompact: { fontSize: 10, lineHeight: 13 },
   barBig: { height: DESKTOP_BAR_HEIGHT, paddingHorizontal: 6, gap: 4 },
   textBig: { fontSize: 12, lineHeight: 15 },

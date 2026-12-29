@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { CappedText } from './CappedText';
 import type { Calendar } from '../models/Calendar';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles, fonts, spacing, useTheme } from '../theme';
@@ -40,8 +41,8 @@ export function EventPeek({
     <View style={[styles.head, { backgroundColor: softBg(occ.color) }]}>
       <EventGlyph value={event.emoji?.startsWith('icon:') ? event.emoji : undefined} fallback="event" size={24} color={deepText(occ.color)} />
       <View style={styles.headText}>
-        <Text style={[styles.title, { color: deepText(occ.color) }]} numberOfLines={5} maxFontSizeMultiplier={1.3}>{eventLabel(event)}</Text>
-        <Text style={[styles.when, { color: deepText(occ.color) }]} maxFontSizeMultiplier={1.5}>{formatRange(occ.start, occ.end, event.isAllDay)}</Text>
+        <CappedText style={[styles.title, { color: deepText(occ.color) }]} numberOfLines={5} maxFontSizeMultiplier={1.3}>{eventLabel(event)}</CappedText>
+        <CappedText style={[styles.when, { color: deepText(occ.color) }]} maxFontSizeMultiplier={1.5}>{formatRange(occ.start, occ.end, event.isAllDay)}</CappedText>
       </View>
     </View>
   );

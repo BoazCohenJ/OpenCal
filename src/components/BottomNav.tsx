@@ -1,5 +1,6 @@
 import React, { startTransition } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CappedText } from './CappedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStyles, useTheme } from '../theme';
 import { Icon } from './Icon';
@@ -36,9 +37,9 @@ export const BottomNav = React.memo(function BottomNav({
               <View key={active ? 'on' : 'off'} style={[styles.icon, active && styles.iconOn]}>
                 <Icon name={o.icon} size={21} color={active ? colors.onInk : colors.textMuted} />
               </View>
-              <Text style={[styles.label, active && styles.labelOn]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+              <CappedText style={[styles.label, active && styles.labelOn]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                 {o.label}
-              </Text>
+              </CappedText>
             </Pressable>
           );
         })}

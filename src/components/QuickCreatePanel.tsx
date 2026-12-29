@@ -89,7 +89,7 @@ export function QuickCreatePanel({
         </Pressable>
       </View>
       <View style={styles.titleRow}>
-        <TextInput
+        <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
           autoFocus
           value={values.title}
           onChangeText={(title) => onChange({ title })}
@@ -110,7 +110,7 @@ export function QuickCreatePanel({
         <Text style={styles.rowSub}>{formatDuration(differenceInMinutes(end, start))}</Text>
       </PanelRow>
       <PanelRow icon="map-pin">
-        <TextInput
+        <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
           value={values.location}
           onChangeText={(location) => onChange({ location })}
           onSubmitEditing={submit}

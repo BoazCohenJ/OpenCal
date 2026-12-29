@@ -98,7 +98,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <TextInput
+      <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
         value={text}
         onChangeText={setText}
         placeholder="Lunch with John Fri 1pm at Cafe X"

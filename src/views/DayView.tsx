@@ -1,8 +1,10 @@
 import { isSameDay } from 'date-fns';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { GestureResponderEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureResponderEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { CappedText } from '../components/CappedText';
 import { EventPill } from '../components/EventPill';
 import { EventGlyph, eventIconKey, Icon } from '../components/Icon';
+import { COMPACT_MAX_SCALE } from '../components/SpanBar';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import type { Occurrence } from '../services/occurrences';
 import { createStyles } from '../theme';
@@ -13,11 +15,22 @@ import { DraftBlock, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
 import { layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress, spanInfo } from './layout';
 import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
-import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
+import { GRID_HEIGHT, gridTextScale, GUTTER_WIDTH, HourGutter, HourLines, linesIn, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
-function EventContent({ occ, height, selectionMode, selected }: { occ: Occurrence; height: number; selectionMode: boolean; selected: boolean }) {
+const TITLE_LINE = 18;
+const META_LINE = 15;
+/** Space above and below the text of an event with a line for its time. */
+const BLOCK_PAD = 4;
+/** Side by side events narrower than this give their whole width to the title. */
+const ROOM_FOR_TIME = 150;
+
+/** `height` and `width` are the drawn block's. The text is what fits in them, so nothing gets cut. */
+function EventContent({ occ, height, width, selectionMode, selected }: { occ: Occurrence; height: number; width: number; selectionMode: boolean; selected: boolean }) {
   const styles = useStyles();
-  const tall = height >= 44;
+  const metaHeight = META_LINE * gridTextScale();
+  const tall = height >= TITLE_LINE * gridTextScale() + metaHeight + BLOCK_PAD * 2;
+  const timed = width >= ROOM_FOR_TIME;
+  const titleLines = tall ? linesIn(height - BLOCK_PAD * 2 - (timed ? metaHeight : 0), TITLE_LINE, timed ? 2 : 4) : 1;
   const fg = deepText(occ.color);
   return (
     <View style={[styles.blockInner, tall && styles.blockInnerTall]}>
@@ -25,23 +38,23 @@ function EventContent({ occ, height, selectionMode, selected }: { occ: Occurrenc
       <View style={styles.blockBody}>
         <View style={styles.titleRow}>
           {eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={14} color={fg} /> : null}
-          <Text numberOfLines={tall ? 2 : 1} style={[styles.blockTitle, { color: fg }]}>
+          <CappedText numberOfLines={titleLines} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockTitle, height < 24 && styles.blockTitleShort, { color: fg }]}>
             {eventLabel(occ.event)}
-          </Text>
-          {!tall ? (
-            <Text numberOfLines={1} style={[styles.inlineTime, { color: fg }]}>
+          </CappedText>
+          {!tall && timed ? (
+            <CappedText numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.inlineTime, { color: fg }]}>
               {formatTime(occ.start)}
-            </Text>
+            </CappedText>
           ) : null}
         </View>
-        {tall ? (
-          <Text numberOfLines={1} style={[styles.blockMeta, { color: fg }]}>
+        {tall && timed ? (
+          <CappedText numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockMeta, { color: fg }]}>
             {formatTime(occ.start)} – {formatTime(occ.end)}
             {occ.event.location ? ` · ${occ.event.location}` : ''}
-          </Text>
+          </CappedText>
         ) : null}
       </View>
-      {occ.event.recurrenceRule ? <Icon name="repeat" size={12} color={fg} /> : null}
+      {occ.event.recurrenceRule && timed ? <Icon name="repeat" size={12} color={fg} /> : null}
     </View>
   );
 }
@@ -51,7 +64,7 @@ const DayBlock = React.memo(function DayBlock({ occ, top, height, left, width, s
   const styles = useStyles();
   return (
     <SelectableBlock
-      style={[styles.block, { top, height: height - 2, left, width, backgroundColor: softBg(occ.color) }]}
+      style={[styles.block, height < 30 && styles.blockShort, { top, height: height - 2, left, width, backgroundColor: softBg(occ.color) }]}
       selectedStyle={[styles.blockSelected, { borderColor: occ.color }]}
       selected={selected}
       selectionMode={selectionMode}
@@ -62,7 +75,7 @@ const DayBlock = React.memo(function DayBlock({ occ, top, height, left, width, s
       onLongPress={() => handlers.select(occ)}
       accessibilityLabel={occ.event.title}
     >
-      <EventContent occ={occ} height={height} selectionMode={selectionMode} selected={selected} />
+      <EventContent occ={occ} height={height - 2} width={width} selectionMode={selectionMode} selected={selected} />
     </SelectableBlock>
   );
 });
@@ -267,16 +280,17 @@ const useStyles = createStyles((colors) => ({
     position: 'absolute',
     borderRadius: 10,
     paddingHorizontal: 10,
-    paddingVertical: 3,
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  blockShort: { borderRadius: 7 },
   blockSelected: { borderWidth: 2 },
   blockInner: { flexDirection: 'row', gap: 6, flex: 1, alignItems: 'center' },
-  blockInnerTall: { alignItems: 'flex-start', paddingVertical: 3 },
+  blockInnerTall: { alignItems: 'flex-start', paddingVertical: BLOCK_PAD },
   blockBody: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  blockTitle: { flexShrink: 1, fontSize: 14, fontWeight: '600' },
-  inlineTime: { fontSize: 12, fontWeight: '400', fontVariant: ['tabular-nums'] },
-  blockMeta: { fontSize: 12, fontWeight: '400', marginTop: 2, fontVariant: ['tabular-nums'] },
+  blockTitle: { flexShrink: 1, fontSize: 14, lineHeight: TITLE_LINE, fontWeight: '600', includeFontPadding: false },
+  blockTitleShort: { fontSize: 13, lineHeight: 16 },
+  inlineTime: { flexShrink: 0, fontSize: 12, lineHeight: META_LINE, includeFontPadding: false, fontWeight: '400', fontVariant: ['tabular-nums'] },
+  blockMeta: { fontSize: 12, lineHeight: META_LINE, includeFontPadding: false, fontWeight: '400', fontVariant: ['tabular-nums'] },
 }));
