@@ -1,6 +1,19 @@
 import { addDays, addMinutes } from 'date-fns';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollView,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/ui';
@@ -406,6 +419,7 @@ export function SelectionToolbar({
   onDelete,
   onCancel,
   onDone,
+  onHeight,
 }: {
   count: number;
   summary: MoveDelta | 'mixed';
@@ -417,12 +431,15 @@ export function SelectionToolbar({
   onDelete: () => void;
   onCancel: () => void;
   onDone: () => void;
+  /** How much of the bottom of the view the toolbar takes up. */
+  onHeight: (height: number) => void;
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const bottom = insets.bottom + 12;
   const moving = summary === 'mixed' ? (hasPending ? 'moved' : '') : describeDelta(summary);
   return (
-    <View style={[styles.toolbar, shadow, { bottom: insets.bottom + 12 }]}>
+    <View style={[styles.toolbar, shadow, { bottom }]} onLayout={(e) => onHeight(Math.ceil(e.nativeEvent.layout.height + bottom))}>
       <View style={styles.toolbarTop}>
         <View style={styles.toolbarTitleBlock}>
           <Text style={styles.toolbarTitle} numberOfLines={1}>
@@ -442,8 +459,8 @@ export function SelectionToolbar({
       </View>
       <Text style={styles.toolbarHint}>
         {showDayNudges
-          ? 'Drag a checked event up or down to change the time, sideways to change the day.'
-          : 'Drag a checked event to move all of them together.'}
+          ? 'Drag a selected event up or down to change the time, sideways to change the day.'
+          : 'Drag a selected event to move all of them together.'}
         {hasRecurring ? ' Moving one day of a repeating event makes it a separate event.' : ''}
       </Text>
       {showDayNudges ? (
@@ -462,8 +479,72 @@ export function SelectionToolbar({
   );
 }
 
-/** Extra scroll padding so the toolbar never covers the last hours. */
-export const TOOLBAR_CLEARANCE = 210;
+/** The toolbar's usual height, until it has been measured (it grows with the text size). */
+const TOOLBAR_HEIGHT = 210;
+const TOOLBAR_GAP = 16;
+
+/** Where a block sits on the grid. */
+interface Block {
+  top: number;
+  height: number;
+}
+
+/**
+ * Keeps the bars at the bottom from covering the event they are about: room to scroll below the last
+ * hour, and a scroll up when the event just picked, or the new one just placed, would end up behind one.
+ */
+export function useToolbarRoom(
+  scrollRef: React.RefObject<ScrollView | null>,
+  picked: Block | undefined,
+  /** The new event being placed, left out while it's dragged. */
+  draft: Block | undefined,
+  onScrollY?: (y: number) => void,
+) {
+  const [toolbarHeight, setToolbarHeight] = useState(TOOLBAR_HEIGHT);
+  const scrollY = useRef(0);
+  const viewHeight = useRef(0);
+  const selecting = picked !== undefined;
+  const draftTop = draft?.top;
+  // The new event's bar takes its room from the grid; on a wide screen there is no bar and nothing moves.
+  const shrunk = useRef(false);
+  const latest = useRef({ picked, draft });
+  useLayoutEffect(() => {
+    latest.current = { picked, draft };
+  });
+
+  const [reveal] = useState(() => (block: Block | undefined, covered: number) => {
+    if (!block || viewHeight.current === 0) return;
+    // An event taller than the room left shows its start.
+    const y = Math.min(block.top + block.height + GRID_PADDING - (viewHeight.current - covered), block.top);
+    if (y > scrollY.current) scrollRef.current?.scrollTo({ y, animated: true });
+  });
+
+  useEffect(() => {
+    if (selecting) reveal(latest.current.picked, toolbarHeight + TOOLBAR_GAP);
+  }, [selecting, toolbarHeight, reveal]);
+  useEffect(() => {
+    if (draftTop !== undefined && shrunk.current) reveal(latest.current.draft, GRID_PADDING);
+  }, [draftTop, reveal]);
+
+  return {
+    paddingBottom: toolbarHeight + TOOLBAR_GAP,
+    onToolbarHeight: setToolbarHeight,
+    onLayout: (e: LayoutChangeEvent) => {
+      const { height } = e.nativeEvent.layout;
+      if (height === viewHeight.current) return;
+      shrunk.current = height < viewHeight.current;
+      viewHeight.current = height;
+      if (shrunk.current) reveal(latest.current.draft, GRID_PADDING);
+    },
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.current = e.nativeEvent.contentOffset.y;
+      onScrollY?.(scrollY.current);
+    },
+  };
+}
+
+/** Space above midnight in the scrolling grid. */
+const GRID_PADDING = 8;
 
 const useStyles = createStyles((colors) => ({
   // Tight padding so "− 15 min" fits on one line on narrow phones.

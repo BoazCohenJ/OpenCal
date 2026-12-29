@@ -89,7 +89,7 @@ export function TemplateEditScreen({ navigation, route }: ScreenProps<'TemplateE
           <IconButtonTile value={form.emoji} color={stampColor} onPress={() => setShowEmoji(!pickerWasOpen.current)} />
           <TextInput cursorColor={colors.accentText} selectionHandleColor={colors.accentText}
             style={styles.titleInput}
-            placeholder="Event title, e.g. Coffee with John"
+            placeholder="Event title"
             placeholderTextColor={colors.textFaint}
             value={form.title}
             onChangeText={(title) => update({ title })}

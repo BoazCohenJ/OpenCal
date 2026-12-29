@@ -120,7 +120,7 @@ const ScheduleRow = React.memo(function ScheduleRow({
         ) : (
           <>
             <CappedText style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</CappedText>
-            <CappedText style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</CappedText>
+            {o.end > o.start ? <CappedText style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</CappedText> : null}
           </>
         )}
       </View>

@@ -1,19 +1,19 @@
 import { addDays, isSameDay } from 'date-fns';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CappedText } from '../components/CappedText';
 import { COMPACT_MAX_SCALE, SpanBar, SPAN_LANE_HEIGHT } from '../components/SpanBar';
 import { EventGlyph, eventIconKey } from '../components/Icon';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts } from '../theme';
-import { deepText, softBg } from '../utils/color';
+import { deepText, readableOn, softBg } from '../utils/color';
 import { atMinutes, dayKey, formatFullDay, formatWeekdayShort, minutesSinceMidnight } from '../utils/dates';
 import { eventLabel } from '../utils/format';
-import { DraftBlock, type DraftProps } from './draft';
+import { DraftBlock, draftPlace, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
 import { layoutSpans, layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress } from './layout';
-import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
+import { SelectableBlock, SelectionToolbar, useBlockHandlers, useEventSelection, useToolbarRoom, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
 import { GRID_HEIGHT, GUTTER_WIDTH, HourGutter, HourLines, gridTextScale, linesIn, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
 const MAX_SPAN_LANES = 4;
@@ -21,24 +21,50 @@ const TEXT_LINE = 13;
 const BLOCK_PAD = 2;
 /** Narrowest block (px) that still fits a few letters. */
 const MIN_TEXT_WIDTH = 24;
+/** In a narrower block the title runs down its side instead, if there's this much room for it. */
+const SIDEWAYS = { width: 9, height: 24, line: 12 };
 /** About how wide a letter of a block's text is. */
 const LETTER = 6;
+/** The same for wrapping, where the smaller size of long words counts too. */
+const WRAP_LETTER = 5.5;
+const ICON_HEIGHT = 14;
+/** About how many lines `label` wraps to with `perLine` letters on each. */
+function wrappedLines(label: string, perLine: number): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of label.split(/\s+/)) {
+    if (used > 0 && used + 1 + word.length <= perLine) used += 1 + word.length;
+    else {
+      if (used > 0) lines++;
+      lines += Math.ceil(word.length / perLine) - 1;
+      used = word.length % perLine || perLine;
+    }
+  }
+  return lines;
+}
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
 /** One event in a day column. Memoized, so an edit or a swipe draws only the blocks that changed. */
 const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width, selected, selectionMode, handlers, offset }: BlockProps) {
   const styles = useStyles();
-  const fg = deepText(occ.color);
-  const icon = height > 40 && eventIconKey(occ.event.emoji) !== null;
+  // The columns are too narrow for checkboxes: a picked event fills with its color instead.
+  const fg = selected ? readableOn(occ.color) : deepText(occ.color);
   const label = eventLabel(occ.event);
   // Slightly smaller when that keeps a word whole in a narrow column ("Dentist", not "Dentis-t").
   const longestWord = label.split(/\s+/).reduce((most, word) => Math.max(most, word.length), 0);
   const tight = longestWord * LETTER * gridTextScale() > width - 6;
-  const lines = linesIn(height - 1 - BLOCK_PAD * 2 - (icon ? 14 : 0) - (selectionMode ? 14 : 0), TEXT_LINE, 6);
+  const sideways = width < MIN_TEXT_WIDTH && width >= SIDEWAYS.width && height >= SIDEWAYS.height;
+  const room = height - 1 - BLOCK_PAD * 2;
+  // The icon gives up its line when the title needs it.
+  const icon =
+    height > 40 &&
+    eventIconKey(occ.event.emoji) !== null &&
+    wrappedLines(label, Math.max(1, Math.floor((width - 6) / (WRAP_LETTER * gridTextScale())))) <= linesIn(room - ICON_HEIGHT, TEXT_LINE, 6);
+  const lines = linesIn(room - (icon ? ICON_HEIGHT : 0), TEXT_LINE, 6);
   return (
     <SelectableBlock
       style={[styles.block, height > 30 && styles.blockTall, { top, height: height - 1, left, width, backgroundColor: softBg(occ.color) }]}
-      selectedStyle={[styles.blockSelected, { borderColor: occ.color }]}
+      selectedStyle={{ backgroundColor: occ.color }}
       selected={selected}
       selectionMode={selectionMode}
       drag={handlers.drag}
@@ -48,15 +74,27 @@ const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width,
       onLongPress={() => handlers.select(occ)}
       accessibilityLabel={occ.event.title}
     >
-      {selectionMode ? (
-        <View style={styles.checkboxCorner}>
-          <SelectionCheckbox color={occ.color} checked={selected} size={13} />
-        </View>
-      ) : null}
-      {icon ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
-      {/* Four events at once leave each a sliver: color only, a tap still opens it. */}
+      {icon && width >= MIN_TEXT_WIDTH ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
       {width >= MIN_TEXT_WIDTH ? (
-        <CappedText numberOfLines={lines} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockText, tight && styles.blockTextTight, { color: fg }]}>
+        <CappedText
+          numberOfLines={lines}
+          // A word too long for the column breaks with a hyphen.
+          android_hyphenationFrequency="full"
+          maxFontSizeMultiplier={COMPACT_MAX_SCALE}
+          style={[styles.blockText, tight && styles.blockTextTight, { color: fg }]}
+        >
+          {label}
+        </CappedText>
+      ) : null}
+      {sideways ? (
+        <CappedText
+          numberOfLines={1}
+          maxFontSizeMultiplier={1}
+          style={[
+            styles.blockTextSideways,
+            { color: fg, width: height - 5, maxWidth: height, left: (width - height + 5) / 2, top: (height - 1 - SIDEWAYS.line) / 2 },
+          ]}
+        >
           {label}
         </CappedText>
       ) : null}
@@ -145,6 +183,13 @@ export const WeekView = React.memo(function WeekView({
   const hiddenSpans = spans.segments.filter((s) => s.lane >= MAX_SPAN_LANES).length;
   const selectedHasRecurring = occurrences.some((o) => selected.includes(o.key) && o.event.recurrenceRule);
 
+  const toolbarRoom = useToolbarRoom(
+    scrollRef,
+    selectionMode ? perDay.flatMap((d) => d.timed).find((p) => selected.includes(p.occ.key)) : undefined,
+    draft && !draftDragging && draft.range.start >= weekStart && draft.range.start < addDays(weekStart, 7) ? draftPlace(draft) : undefined,
+    onScrollY,
+  );
+
   useImperativeHandle(ref, () => ({
     scrollToY: (y) => scrollRef.current?.scrollTo({ y, animated: false }),
     endSelection: () => {
@@ -215,9 +260,10 @@ export const WeekView = React.memo(function WeekView({
       <ScrollView
         ref={scrollRef}
         scrollEnabled={scrollEnabled && !draftDragging}
-        onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+        onLayout={toolbarRoom.onLayout}
+        onScroll={toolbarRoom.onScroll}
         scrollEventThrottle={32}
-        contentContainerStyle={{ paddingVertical: 8, paddingBottom: selectionMode ? TOOLBAR_CLEARANCE : 8 }}
+        contentContainerStyle={{ paddingVertical: 8, paddingBottom: selectionMode ? toolbarRoom.paddingBottom : 8 }}
       >
         <View style={[styles.grid, { height: GRID_HEIGHT }]}>
           <HourGutter />
@@ -246,6 +292,7 @@ export const WeekView = React.memo(function WeekView({
                         selectionMode ? done() : onPressSlot(atMinutes(day, slotMinutesFromPress(e)), { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
                       }
                     />
+                    {dayKey(day) === today ? <NowLine behind /> : null}
                     {timed.map((pos, i) => {
                       const inner = colWidth - 2;
                       if (isFoldBlock(pos.occ)) {
@@ -315,6 +362,7 @@ export const WeekView = React.memo(function WeekView({
           }}
           onCancel={cancel}
           onDone={done}
+          onHeight={toolbarRoom.onToolbarHeight}
         />
       ) : null}
     </View>
@@ -350,8 +398,14 @@ const useStyles = createStyles((colors) => ({
   block: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: BLOCK_PAD, justifyContent: 'center', overflow: 'hidden' },
   // From the top, so a long event says what it is where it starts.
   blockTall: { justifyContent: 'flex-start' },
-  blockSelected: { borderWidth: 2 },
-  checkboxCorner: { alignSelf: 'flex-end', marginBottom: 1 },
+  blockTextSideways: {
+    position: 'absolute',
+    fontSize: 9,
+    lineHeight: SIDEWAYS.line,
+    fontWeight: '500',
+    includeFontPadding: false,
+    transform: [{ rotate: '90deg' }],
+  },
   blockTextTight: { fontSize: 10, letterSpacing: -0.2 },
-  blockText: { fontSize: 11, lineHeight: TEXT_LINE, fontWeight: '500', includeFontPadding: false },
+  blockText: { fontSize: 11, lineHeight: TEXT_LINE, fontWeight: '500', includeFontPadding: false, ...(Platform.OS === 'web' ? ({ hyphens: 'auto' } as object) : null) },
 }));

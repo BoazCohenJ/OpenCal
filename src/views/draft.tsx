@@ -4,7 +4,7 @@ import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-
 import { CappedText } from '../components/CappedText';
 import { COMPACT_MAX_SCALE } from '../components/SpanBar';
 import { createStyles, shadow } from '../theme';
-import { deepText } from '../utils/color';
+import { deepText, softBg } from '../utils/color';
 import { atMinutes, formatTime } from '../utils/dates';
 import { MIN_BLOCK_PX, PX_PER_MIN } from './layout';
 
@@ -58,6 +58,13 @@ function applyDrag(startMin: number, endMin: number, drag: LiveDrag | null): { s
   }
   if (drag.kind === 'top') return { startMin: clamp(startMin + drag.minutes, 0, endMin - SNAP_MINUTES), endMin };
   return { startMin, endMin: clamp(endMin + drag.minutes, startMin + SNAP_MINUTES, DAY_MINUTES) };
+}
+
+/** Where the draft sits on the grid of its day. */
+export function draftPlace({ range }: DraftProps): { top: number; height: number } {
+  const startMin = clockMinutes(range.start);
+  const minutes = Math.min(DAY_MINUTES - startMin, differenceInMinutes(range.end, range.start));
+  return { top: startMin * PX_PER_MIN, height: Math.max(minutes * PX_PER_MIN, MIN_BLOCK_PX) };
 }
 
 export function DraftBlock({
@@ -140,6 +147,8 @@ export function DraftBlock({
   const showStart = atMinutes(day, shown.startMin);
   const time = `${formatTime(showStart)} – ${formatTime(addMinutes(showStart, shown.endMin - shown.startMin))}`;
   const short = height < 40;
+  // A week column on a phone has room for the start only; the bar below shows the whole time.
+  const shownTime = width < 80 ? formatTime(showStart) : time;
 
   return (
     <View
@@ -154,13 +163,13 @@ export function DraftBlock({
         webCursor(live?.kind === 'move' ? 'grabbing' : 'grab'),
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: draft.color }]} />
+      <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: softBg(draft.color) }]} />
       <CappedText numberOfLines={short || height < 60 ? 1 : 2} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.label, compact && styles.labelCompact, { color: ink }]}>
-        {short ? `${draft.label}, ${time}` : draft.label}
+        {short && width >= 80 ? `${draft.label}, ${time}` : draft.label}
       </CappedText>
       {short ? null : (
         <CappedText numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.time, compact && styles.timeCompact, { color: ink }]}>
-          {time}
+          {shownTime}
         </CappedText>
       )}
       <View {...responders.top.panHandlers} style={[styles.edge, styles.edgeTop, webCursor('ns-resize')]} accessibilityLabel="Change start time">
@@ -181,7 +190,7 @@ const useStyles = createStyles((colors) => ({
     borderRadius: 8,
     borderWidth: 1.5,
     borderStyle: 'solid',
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 3,
     zIndex: 15,
     overflow: 'visible',
@@ -189,7 +198,8 @@ const useStyles = createStyles((colors) => ({
   // One line, centered: the padding would push it out.
   pillShort: { paddingVertical: 0, justifyContent: 'center' },
   dragging: { zIndex: 30, opacity: 0.95 },
-  fill: { borderRadius: 7, opacity: 0.32 },
+  // Solid, so the titles of events under it don't show through its own.
+  fill: { borderRadius: 7 },
   label: { fontSize: 13, lineHeight: 16, includeFontPadding: false, fontWeight: '700' },
   labelCompact: { fontSize: 10.5 },
   time: { fontSize: 11, lineHeight: 14, includeFontPadding: false, fontWeight: '600', marginTop: 1 },

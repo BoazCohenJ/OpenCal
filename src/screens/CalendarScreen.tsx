@@ -18,7 +18,7 @@ import {
 } from 'date-fns';
 import React, { Activity, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Easing, PanResponder, Platform, Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CappedText } from '../components/CappedText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav } from '../components/BottomNav';
@@ -785,7 +785,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
         ? {
             range: { start: activeDraft.start, end: activeDraft.end },
             color: draftColor,
-            label: activeDraft.title.trim() || '(No title)',
+            label: activeDraft.title.trim() || 'New event',
             onChange: (r) => setDraft((d) => (d ? { ...d, ...r } : d)),
             onPress: desktop ? undefined : openDraftEditor,
           }
@@ -962,9 +962,10 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
   const onAdd = useStable(quickAdd);
   const onPickDay = useStable(jumpTo);
   const weekEnd = addDays(range.start, 6);
+  const roomyToolbar = useWindowDimensions().width >= 1500;
   const desktopTitle =
     mode === 'day'
-      ? format(shown, 'EEEE, MMMM d, yyyy')
+      ? format(shown, roomyToolbar ? 'EEEE, MMMM d, yyyy' : 'EEE, MMM d, yyyy')
       : mode === 'week'
         ? `${format(range.start, 'MMM d')} – ${format(weekEnd, range.start.getMonth() === weekEnd.getMonth() ? 'd, yyyy' : 'MMM d, yyyy')}`
         : format(shown, 'MMMM yyyy');
@@ -1051,7 +1052,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
             <IconButton icon="chevron-right" onPress={() => step(1)} accessibilityLabel="Next" />
           </View>
           <Pressable ref={monthTitleRef} onPress={openMonthPicker} accessibilityLabel={`${desktopTitle}. Choose a month`} style={styles.toolbarTitleButton}>
-            <Text style={styles.toolbarTitle} numberOfLines={1}>
+            <Text style={[styles.toolbarTitle, !roomyToolbar && desktopTitle.length > 15 && styles.toolbarTitleLong]} numberOfLines={1}>
               {desktopTitle}
             </Text>
             <Icon name="chevron-down" size={18} color={colors.textFaint} strokeWidth={2.5} />
@@ -1255,14 +1256,15 @@ const useStyles = createStyles((colors) => ({
   toolbarNav: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   toolbarTitleButton: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 200 },
   toolbarTitle: { flexShrink: 1, fontFamily: fonts.displayBold, fontSize: 26, color: colors.text, letterSpacing: -0.6 },
+  toolbarTitleLong: { fontSize: 20, letterSpacing: -0.4 },
   todayButton: { height: 36, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   todayButtonHover: { backgroundColor: colors.surfaceAlt },
   todayButtonText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  quickAdd: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, width: 170, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  quickAdd: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, width: 156, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   quickAddHover: { backgroundColor: colors.surfaceAlt },
   quickAddText: { flex: 1, fontSize: 14, color: colors.textMuted },
   quickAddKey: { fontSize: 11, fontWeight: '700', color: colors.textFaint },
-  viewSwitch: { width: 290 },
+  viewSwitch: { width: 304 },
   bodyDesktop: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   header: { flexDirection: 'row', alignItems: 'center', height: 56, paddingLeft: spacing.lg, paddingRight: 8, gap: 2 },
   titleButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, height: 44 },

@@ -11,10 +11,10 @@ import { createStyles } from '../theme';
 import { deepText, softBg } from '../utils/color';
 import { atMinutes, dayKey, formatTime, minutesSinceMidnight } from '../utils/dates';
 import { eventLabel } from '../utils/format';
-import { DraftBlock, type DraftProps } from './draft';
+import { DraftBlock, draftPlace, type DraftProps } from './draft';
 import { FoldBlock } from './FoldBlock';
 import { layoutTimed, placeX, PX_PER_MIN, slotMinutesFromPress, spanInfo } from './layout';
-import { SelectableBlock, SelectionCheckbox, SelectionToolbar, TOOLBAR_CLEARANCE, useBlockHandlers, useEventSelection, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
+import { SelectableBlock, SelectionCheckbox, SelectionToolbar, useBlockHandlers, useEventSelection, useToolbarRoom, type BlockProps, type PendingMove, type SelectedOccurrence } from './selection';
 import { GRID_HEIGHT, gridTextScale, GUTTER_WIDTH, HourGutter, HourLines, linesIn, measuredWidth, NowLine, type TimeGridHandle } from './TimeGrid';
 
 const TITLE_LINE = 18;
@@ -146,6 +146,13 @@ export const DayView = React.memo(function DayView({
   const allDay = useMemo(() => displayed.filter((o) => o.event.isAllDay), [displayed]);
   const timed = useMemo(() => layoutTimed(displayed.filter((o) => !o.event.isAllDay), date), [displayed, date]);
 
+  const toolbarRoom = useToolbarRoom(
+    scrollRef,
+    timed.find((p) => selected.includes(p.occ.key)),
+    draft && !draftDragging && isSameDay(draft.range.start, date) ? draftPlace(draft) : undefined,
+    onScrollY,
+  );
+
   useImperativeHandle(ref, () => ({
     scrollToY: (y) => scrollRef.current?.scrollTo({ y, animated: false }),
     endSelection: () => {
@@ -197,15 +204,17 @@ export const DayView = React.memo(function DayView({
       <ScrollView
         ref={scrollRef}
         scrollEnabled={scrollEnabled && !draftDragging}
-        onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+        onLayout={toolbarRoom.onLayout}
+        onScroll={toolbarRoom.onScroll}
         scrollEventThrottle={32}
-        contentContainerStyle={{ paddingVertical: 8, paddingBottom: selectionMode ? TOOLBAR_CLEARANCE : 24 }}
+        contentContainerStyle={{ paddingVertical: 8, paddingBottom: selectionMode ? toolbarRoom.paddingBottom : 24 }}
       >
         <View style={[styles.grid, { height: GRID_HEIGHT }]}>
           <HourGutter />
           <View style={styles.column} onLayout={(e) => setColumnWidth(measuredWidth(e.nativeEvent.layout.width))}>
             <HourLines />
             <Pressable style={[StyleSheet.absoluteFill, styles.slot]} onPress={handleSlotPress} accessibilityLabel="Add event at this time" />
+            {isToday ? <NowLine behind /> : null}
             {columnWidth > 0 &&
               timed.map((pos, i) => {
                 const inner = columnWidth - 8;
@@ -262,6 +271,7 @@ export const DayView = React.memo(function DayView({
           }}
           onCancel={cancel}
           onDone={done}
+          onHeight={toolbarRoom.onToolbarHeight}
         />
       ) : null}
     </View>

@@ -107,7 +107,9 @@ export function formatRange(start: Date, end: Date, isAllDay: boolean): string {
       ? `${formatDate(start)} · All day`
       : `${formatDate(start)} – ${formatDate(end)} · All day`;
   }
-  if (isSameDay(start, end)) return `${formatDate(start)} · ${formatTime(start)} – ${formatTime(end)}`;
+  const sameDay = isSameDay(start, end);
+  if (sameDay && start.getTime() === end.getTime()) return `${formatDate(start)} · ${formatTime(start)}`;
+  if (sameDay) return `${formatDate(start)} · ${formatTime(start)} – ${formatTime(end)}`;
   return `${formatDate(start)} ${formatTime(start)} – ${formatDate(end)} ${formatTime(end)}`;
 }
 

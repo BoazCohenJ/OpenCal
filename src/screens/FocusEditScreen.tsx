@@ -123,7 +123,7 @@ export function FocusEditScreen({ navigation, route }: ScreenProps<'FocusEdit'>)
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={[styles.kindCard, form.kind === 'dnd' && styles.kindCardDnd]}>
+      <View style={styles.kindCard}>
         <Segmented<FocusKind>
           options={[
             { value: 'quiet', label: 'Quiet' },
@@ -183,13 +183,10 @@ const useStyles = createStyles((colors) => ({
   kindCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.md,
     marginBottom: spacing.lg,
   },
-  kindCardDnd: { borderColor: colors.accentText },
   kindBody: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   kindText: { flex: 1, fontSize: 14, color: colors.textMuted, lineHeight: 20 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.lg },

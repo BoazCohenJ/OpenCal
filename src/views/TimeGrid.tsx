@@ -57,7 +57,11 @@ export const HourLines = React.memo(function HourLines() {
   );
 });
 
-export const NowLine = React.memo(function NowLine() {
+/**
+ * The current time. Drawn twice: `behind` the events at full strength, and over them as a faint line, so
+ * it shows where the day is without striking through the title of what's happening now.
+ */
+export const NowLine = React.memo(function NowLine({ behind = false }: { behind?: boolean }) {
   const styles = useStyles();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -65,9 +69,9 @@ export const NowLine = React.memo(function NowLine() {
     return () => clearInterval(id);
   }, []);
   return (
-    <View style={[styles.now, styles.noPointer, { top: minutesSinceMidnight(now) * PX_PER_MIN - 4 }]}>
+    <View style={[styles.now, !behind && styles.nowOver, styles.noPointer, { top: minutesSinceMidnight(now) * PX_PER_MIN - 4 }]}>
       <View style={styles.nowDot} />
-      <View style={styles.nowLine} />
+      <View style={[styles.nowLine, !behind && styles.nowLineOver]} />
     </View>
   );
 });
@@ -76,7 +80,9 @@ const useStyles = createStyles((colors) => ({
   noPointer: { pointerEvents: 'none' },
   hourLabel: { position: 'absolute', right: 8, fontSize: 11, color: colors.textFaint, fontWeight: '400', fontVariant: ['tabular-nums'] },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
-  now: { position: 'absolute', left: -4, right: 0, flexDirection: 'row', alignItems: 'center', zIndex: 20 },
+  now: { position: 'absolute', left: -4, right: 0, flexDirection: 'row', alignItems: 'center' },
+  nowOver: { zIndex: 20 },
   nowDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.nowLine, borderWidth: 2, borderColor: colors.surface },
   nowLine: { flex: 1, height: 2, backgroundColor: colors.nowLine },
+  nowLineOver: { opacity: 0.3 },
 }));

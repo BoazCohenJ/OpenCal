@@ -200,7 +200,7 @@ const useStyles = createStyles((colors) => ({
   content: { padding: spacing.lg, paddingBottom: 48 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },
   monthCell: { width: '25%', padding: 3 },
-  dayCell: { width: `${100 / 7}%`, padding: 3 },
+  dayCell: { width: '14.28%', padding: 3 },
   chip: { height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
   chipSelected: { backgroundColor: colors.ink },
   chipText: { fontSize: 15, fontWeight: '600', color: colors.text },

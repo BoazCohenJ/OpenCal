@@ -118,6 +118,7 @@ export function timeLabel(o: Occurrence, day: Date): string {
   if (o.event.isAllDay) return 'All day';
   const startsToday = o.start >= dayStart;
   const endsToday = isSameDay(o.end, day) && o.end > dayStart;
+  if (startsToday && o.end <= o.start) return shortTime(o.start);
   if (startsToday && endsToday) return `${shortTime(o.start)} – ${shortTime(o.end)}`;
   if (startsToday) return `From ${shortTime(o.start)}`;
   if (endsToday) return `Until ${shortTime(o.end)}`;

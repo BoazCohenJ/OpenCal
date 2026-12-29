@@ -30,7 +30,9 @@ export interface WidgetProps {
 
 const dayHeading = (day: Date, now: Date): string => {
   const n = differenceInCalendarDays(day, now);
-  const name = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : format(day, 'EEEE');
+  // The date is right above, in the widget's own heading.
+  if (n === 0) return 'Today';
+  const name = n === 1 ? 'Tomorrow' : format(day, 'EEEE');
   return `${name} · ${format(day, 'MMM d')}`;
 };
 
