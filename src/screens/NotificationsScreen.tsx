@@ -1,12 +1,12 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { format, isSameDay } from 'date-fns';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { ReminderEditor } from '../components/ReminderEditor';
 import { Sheet } from '../components/Sheet';
 import { TimePicker } from '../components/DateTimeField';
-import { Button, ColorDot, Divider, InfoButton, InfoCard, Row, Section, Segmented, SwitchRow, useWebPointerDown } from '../components/ui';
+import { Button, ColorDot, Divider, InfoButton, InfoCard, Row, Section, Segmented, SwitchRow, Toggle, useWebPointerDown } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { FocusKind, FocusWindow } from '../models/NotificationPrefs';
 import type { ScreenProps } from '../navigation/types';
@@ -141,11 +141,9 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
                   {describeWindow(w)}
                 </Text>
               </View>
-              <Switch
+              <Toggle
                 value={w.enabled}
                 onValueChange={(on) => toggleWindow(w.id, on)}
-                trackColor={{ true: colors.primary, false: colors.border }}
-                thumbColor={colors.surface}
               />
             </Pressable>
           </View>

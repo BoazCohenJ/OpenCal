@@ -94,7 +94,7 @@ function ViewMenuContent({ onClose, onManageCalendars }: { onClose: () => void; 
                       accessibilityLabel={`${o.label} ${c.name}`}
                       style={[styles.segItem, active && styles.segItemOn]}
                     >
-                      <Text style={[styles.segText, active && styles.segTextOn]}>{o.label}</Text>
+                      <Text style={[styles.segText, active && styles.segTextOn]} maxFontSizeMultiplier={1.15}>{o.label}</Text>
                     </Pressable>
                   );
                 })}
@@ -108,6 +108,7 @@ function ViewMenuContent({ onClose, onManageCalendars }: { onClose: () => void; 
           onClose();
           onManageCalendars();
         }}
+        accessibilityRole="button"
         style={({ pressed }) => [styles.row, styles.manage, pressed && { backgroundColor: colors.surfaceAlt }]}
       >
         <Icon name="settings" size={18} color={colors.textMuted} />

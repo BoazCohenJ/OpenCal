@@ -1,7 +1,7 @@
 // English-only entry point: the package root also bundles 13 other languages' parsers.
 import * as chrono from 'chrono-node/en';
 import type { ParsedComponents } from 'chrono-node';
-import { addHours, endOfDay, startOfDay } from 'date-fns';
+import { addHours, endOfDay, isSameDay, startOfDay } from 'date-fns';
 
 export interface ParsedEventText {
   title: string;
@@ -29,8 +29,9 @@ function tidy(text: string): string {
 /**
  * "lunch with John Fri 1pm at Cafe X" → { title: 'Lunch with John', start: Fri 13:00, location: 'Cafe X' }
  * chrono-node extracts the date/time; title and location come from the unconsumed text.
+ * `day`: the day on screen, which a time on its own ("Dentist 7pm") belongs to.
  */
-export function parseEventText(text: string, reference: Date = new Date()): ParsedEventText {
+export function parseEventText(text: string, reference: Date = new Date(), day?: Date): ParsedEventText {
   const input = text.trim();
   if (!input) return { title: '', isAllDay: false };
 
@@ -61,6 +62,15 @@ export function parseEventText(text: string, reference: Date = new Date()): Pars
       end = endOfDay(end && end > start ? end : start);
     } else if (!end || end <= start) {
       end = addHours(start, 1);
+    }
+    // On today, chrono's own choice stands: a time that has passed means tomorrow.
+    const dated = (['year', 'month', 'day', 'weekday'] as const).some((p) => result.start.isCertain(p));
+    if (day && !dated && !isSameDay(day, reference)) {
+      const length = end.getTime() - start.getTime();
+      const moved = new Date(day);
+      moved.setHours(start.getHours(), start.getMinutes(), 0, 0);
+      start = moved;
+      end = isAllDay ? endOfDay(moved) : new Date(moved.getTime() + length);
     }
   }
 

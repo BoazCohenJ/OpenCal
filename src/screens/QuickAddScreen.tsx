@@ -1,6 +1,7 @@
-import { addMinutes, format } from 'date-fns';
+import { addDays, addMinutes, differenceInCalendarDays, differenceInMinutes, endOfDay, format, isSameDay } from 'date-fns';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { DateTimeField } from '../components/DateTimeField';
 import { CalendarSelector } from '../components/Selectors';
 import { useToast } from '../components/Toast';
 import { Button, Chip, HeaderButton, Section } from '../components/ui';
@@ -11,7 +12,7 @@ import { buildNewEvent } from '../services/newEvent';
 import { confirmDeleteStamp } from '../services/templates';
 import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
-import { formatRange, nextRoundedHour } from '../utils/dates';
+import { formatTime, nextRoundedHour } from '../utils/dates';
 
 export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   const styles = useStyles();
@@ -22,9 +23,11 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   const sharedText = route.params?.sharedText;
   const [text, setText] = useState(sharedText ?? '');
   const [calendarId, setCalendarId] = useState(defaultCalendarId);
-  const [fallbackStart] = useState(() => (route.params?.start ? new Date(route.params.start) : nextRoundedHour()));
+  // A date or time picked by hand, until the text names another one.
+  const [picked, setPicked] = useState<{ start: Date; dateText?: string } | null>(null);
   const added = useRef(false);
-  const parsed = useMemo(() => parseEventText(text), [text]);
+  const [fallbackStart] = useState(() => (route.params?.start ? new Date(route.params.start) : nextRoundedHour()));
+  const parsed = useMemo(() => parseEventText(text, undefined, fallbackStart), [text, fallbackStart]);
   const hasInput = text.trim().length > 0;
 
   useLayoutEffect(() => {
@@ -32,9 +35,12 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
   }, [navigation]);
 
   const resolvedTimes = () => {
-    const start = parsed.start ?? fallbackStart;
-    const end = parsed.end ?? addMinutes(start, defaultEventMinutes);
-    return { start, end };
+    const start = picked && picked.dateText === parsed.dateText ? picked.start : (parsed.start ?? fallbackStart);
+    if (parsed.isAllDay && parsed.start && parsed.end) {
+      return { start, end: endOfDay(addDays(start, differenceInCalendarDays(parsed.end, parsed.start))) };
+    }
+    const minutes = parsed.start && parsed.end ? differenceInMinutes(parsed.end, parsed.start) : defaultEventMinutes;
+    return { start, end: addMinutes(start, minutes) };
   };
 
   const addNow = () => {
@@ -108,7 +114,12 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
         <Text style={[styles.previewTitle, { color: deepText(color) }]} numberOfLines={2}>
           {parsed.title || 'New event'}
         </Text>
-        <Text style={[styles.previewLine, { color: deepText(color) }]}>{formatRange(start, end, parsed.isAllDay)}</Text>
+        <View style={styles.previewWhen}>
+          <DateTimeField value={start} onChange={(d) => setPicked({ start: d, dateText: parsed.dateText })} mode={parsed.isAllDay ? 'date' : 'datetime'} />
+          {!parsed.isAllDay || !isSameDay(start, end) ? (
+            <Text style={[styles.previewLine, { color: deepText(color) }]}>to {parsed.isAllDay ? format(end, 'EEE, MMM d') : formatTime(end)}</Text>
+          ) : null}
+        </View>
         {parsed.location ? (
           <Text style={[styles.previewLine, { color: deepText(color) }]} numberOfLines={1}>
             {parsed.location}
@@ -132,7 +143,9 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
               <Chip
                 key={t.id}
                 label={t.name}
-                onPress={() => navigation.replace('Stamp', { templateId: t.id, start: (parsed.start ?? fallbackStart).toISOString() })}
+                color={t.color ?? calendarsById[t.calendarId]?.color}
+                accessibilityHint="Long-press to delete this stamp"
+                onPress={() => navigation.replace('Stamp', { templateId: t.id, start: start.toISOString() })}
                 onLongPress={() => void confirmDeleteStamp(t, deleteTemplate)}
               />
             ))}
@@ -147,8 +160,9 @@ const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 48 },
   input: { fontSize: 25, lineHeight: 32, fontFamily: fonts.medium, color: colors.text, minHeight: 80, textAlignVertical: 'top', paddingVertical: 4 },
-  preview: { borderRadius: radius.lg, padding: 16, gap: 4, minHeight: 112, marginTop: spacing.md },
+  preview: { borderRadius: radius.lg, padding: 16, gap: 4, minHeight: 138, marginTop: spacing.md },
   previewTitle: { fontSize: 18, fontFamily: fonts.display },
+  previewWhen: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginVertical: 4 },
   previewLine: { fontSize: 15, fontFamily: fonts.regular },
   actions: { flexDirection: 'row', gap: 10, marginTop: spacing.md, marginBottom: spacing.xl },
   action: { flex: 1 },

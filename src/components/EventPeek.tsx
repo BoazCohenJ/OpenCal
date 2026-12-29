@@ -5,7 +5,7 @@ import type { Occurrence } from '../services/occurrences';
 import { createStyles, fonts, spacing, useTheme } from '../theme';
 import { deepText, softBg } from '../utils/color';
 import { formatRange, parseTimestamp } from '../utils/dates';
-import { eventLabel, formatAllDayReminder, formatReminder } from '../utils/format';
+import { eventLabel, reminderList } from '../utils/format';
 import { describeRRule } from '../utils/recurrence';
 import { EventGlyph, Icon, type IconName } from './Icon';
 import { Sheet } from './Sheet';
@@ -35,20 +35,22 @@ export function EventPeek({
   const { colors } = useTheme();
   if (!occ) return null;
   const { event } = occ;
-  const reminders = event.reminders.map((m) => (event.isAllDay ? formatAllDayReminder(m, allDayTime) : formatReminder(m)));
+  const reminders = reminderList(event, allDayTime);
+  const header = (
+    <View style={[styles.head, { backgroundColor: softBg(occ.color) }]}>
+      <EventGlyph value={event.emoji?.startsWith('icon:') ? event.emoji : undefined} fallback="event" size={24} color={deepText(occ.color)} />
+      <View style={styles.headText}>
+        <Text style={[styles.title, { color: deepText(occ.color) }]}>{eventLabel(event)}</Text>
+        <Text style={[styles.when, { color: deepText(occ.color) }]}>{formatRange(occ.start, occ.end, event.isAllDay)}</Text>
+      </View>
+    </View>
+  );
   return (
-    <Sheet visible={visible} onClose={onClose} actionLabel="Close" inline>
+    <Sheet visible={visible} onClose={onClose} header={header} actionLabel="Close" inline>
       <ScrollView style={styles.scroll} bounces={false}>
-        <View style={[styles.head, { backgroundColor: softBg(occ.color) }]}>
-          <EventGlyph value={event.emoji?.startsWith('icon:') ? event.emoji : undefined} fallback="event" size={24} color={deepText(occ.color)} />
-          <View style={styles.headText}>
-            <Text style={[styles.title, { color: deepText(occ.color) }]}>{eventLabel(event)}</Text>
-            <Text style={[styles.when, { color: deepText(occ.color) }]}>{formatRange(occ.start, occ.end, event.isAllDay)}</Text>
-          </View>
-        </View>
         {event.location ? <Detail icon="map-pin" text={event.location} /> : null}
         {event.recurrenceRule ? <Detail icon="repeat" text={describeRRule(event.recurrenceRule, parseTimestamp(event.startDate))} /> : null}
-        {reminders.length ? <Detail icon="bell" text={reminders.join(', ')} /> : null}
+        {reminders ? <Detail icon="bell" text={reminders} /> : null}
         {event.description ? <Detail icon="notes" text={event.description} /> : null}
         {event.tags.length ? <Detail icon="tag" text={event.tags.map((t) => `#${t}`).join('  ')} /> : null}
         {calendar ? (
@@ -63,7 +65,7 @@ export function EventPeek({
       <View style={styles.actions}>
         <Button title="Edit" onPress={onEdit} style={styles.edit} />
         <IconButton icon="share" size={48} onPress={onShare} accessibilityLabel="Share event" />
-        <IconButton icon="trash" size={48} onPress={onDelete} accessibilityLabel="Delete event" />
+        <IconButton icon="trash" size={48} color={colors.danger} onPress={onDelete} accessibilityLabel="Delete event" />
       </View>
     </Sheet>
   );

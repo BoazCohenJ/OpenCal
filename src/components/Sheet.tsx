@@ -16,6 +16,7 @@ export function Sheet({
   visible,
   onClose,
   title,
+  header,
   children,
   actionLabel = 'Done',
   onAction,
@@ -24,6 +25,8 @@ export function Sheet({
   visible: boolean;
   onClose: () => void;
   title?: string;
+  /** Drawn under the title (or instead of one), and part of what drags the sheet closed. */
+  header?: React.ReactNode;
   children: React.ReactNode;
   actionLabel?: string;
   onAction?: () => void;
@@ -46,6 +49,7 @@ export function Sheet({
       onClose={onClose}
       onUnmounted={() => setMounted(false)}
       title={title}
+      header={header}
       actionLabel={actionLabel}
       onAction={onAction}
       inline={inline}
@@ -61,6 +65,7 @@ function SheetBody({
   onClose,
   onUnmounted,
   title,
+  header,
   children,
   actionLabel,
   onAction,
@@ -70,6 +75,7 @@ function SheetBody({
   onClose: () => void;
   onUnmounted: () => void;
   title?: string;
+  header?: React.ReactNode;
   children: React.ReactNode;
   actionLabel: string;
   onAction?: () => void;
@@ -163,7 +169,7 @@ function SheetBody({
       style={[styles.root, desktop && styles.rootDesktop]}
     >
       <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} accessibilityRole="button" accessibilityLabel="Close" />
       </Animated.View>
       <Animated.View
         style={[
@@ -188,6 +194,7 @@ function SheetBody({
               </Pressable>
             </View>
           ) : null}
+          {header}
         </View>
         {children}
       </Animated.View>

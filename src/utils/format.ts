@@ -52,3 +52,9 @@ export const eventLabel = (e: { title: string; emoji?: string }): string =>
 
 export const formatDelta = (minutes: number): string =>
   `${minutes > 0 ? '+' : '−'}${formatDuration(Math.abs(minutes))}`;
+
+/** An event's reminders on one line; the ones that ring as an alarm say so. */
+export const reminderList = (e: { reminders: number[]; alarms?: number[]; isAllDay: boolean }, allDayTime: number): string =>
+  e.reminders
+    .map((m) => `${e.isAllDay ? formatAllDayReminder(m, allDayTime) : formatReminder(m)}${e.alarms?.includes(m) ? ' (alarm)' : ''}`)
+    .join(', ');

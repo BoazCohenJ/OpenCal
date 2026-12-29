@@ -34,10 +34,13 @@ export const RecurrenceEditor = React.memo(function RecurrenceEditor({
   value,
   start,
   onChange,
+  summary = true,
 }: {
   value?: string;
   start: Date;
   onChange: (rule: string | undefined) => void;
+  /** The rule in words at the end; off where it's shown elsewhere. */
+  summary?: boolean;
 }) {
   const styles = useStyles();
   const config = parseRRule(value, start);
@@ -124,7 +127,7 @@ export const RecurrenceEditor = React.memo(function RecurrenceEditor({
         </>
       ) : null}
 
-      {config.freq !== 'none' ? <Text style={styles.summary}>{describeRepeat(config)}</Text> : null}
+      {summary && config.freq !== 'none' ? <Text style={styles.summary}>{describeRepeat(config)}</Text> : null}
     </View>
   );
 });

@@ -137,20 +137,19 @@ export function EventCard({ c, o, day }: { c: WidgetColors; o: Occurrence; day: 
         backgroundColor: c.soft(o.color),
         borderRadius: 12,
         paddingVertical: 7,
-        paddingLeft: 8,
-        paddingRight: 10,
+        paddingLeft: 12,
+        paddingRight: 12,
         marginBottom: 5,
       }}
     >
-      <FlexWidget style={{ width: 4, height: 30, borderRadius: 2, backgroundColor: c.hex(o.color) }} />
-      <FlexWidget style={{ flex: 1, flexDirection: 'column', marginLeft: 8 }}>
+      <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
         <TextWidget
           text={o.event.title || 'Untitled'}
           maxLines={1}
           truncate="END"
           style={{ fontSize: 14, fontWeight: '600', color: c.deep(o.color) }}
         />
-        <TextWidget text={detail} maxLines={1} truncate="END" style={{ fontSize: 12, color: c.textMuted }} />
+        <TextWidget text={detail} maxLines={1} truncate="END" style={{ fontSize: 12, color: c.deep(o.color) }} />
       </FlexWidget>
     </FlexWidget>
   );

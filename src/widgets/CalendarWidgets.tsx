@@ -129,7 +129,7 @@ function NextLine({ c, now, next }: { c: WidgetColors; now: Date; next?: Occurre
       style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', marginTop: 2 }}
       {...open(next ? links.occurrence(next) : links.view('day', now))}
     >
-      {next ? <FlexWidget style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c.hex(next.color), marginRight: 6 }} /> : null}
+      {next ? <FlexWidget style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.hex(next.color), marginRight: 6 }} /> : null}
       <TextWidget
         text={next ? `${next.event.title || 'Untitled'} · ${timeLabel(next, now)}` : 'Nothing else today'}
         maxLines={1}

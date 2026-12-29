@@ -1,6 +1,6 @@
 import { startOfDay } from 'date-fns';
 import React, { useState } from 'react';
-import { Pressable, PressableStateCallbackType, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, PressableStateCallbackType, ScrollView, Text, View } from 'react-native';
 import { useCalendarContext } from '../context/CalendarContext';
 import { DEFAULT_FOLD, type Calendar } from '../models/Calendar';
 import { BIRTHDAY_COLOR, BIRTHDAYS_CALENDAR_ID } from '../services/birthdays';
@@ -8,6 +8,7 @@ import { createStyles, fonts, radius, spacing, useTheme } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { MiniMonth } from './MiniMonth';
+import { Toggle } from './ui';
 
 type Hover = PressableStateCallbackType & { hovered?: boolean };
 
@@ -102,11 +103,9 @@ export function WebSidebar({
         {anyFolded ? (
           <View style={styles.showAllRow}>
             <Text style={styles.showAllText}>Show all events</Text>
-            <Switch
+            <Toggle
               value={showAllEvents}
               onValueChange={setShowAllEvents}
-              trackColor={{ true: colors.primary, false: colors.border }}
-              thumbColor={colors.surface}
             />
           </View>
         ) : null}

@@ -22,10 +22,10 @@ import type { ScreenProps } from '../navigation/types';
 import { buildNewEvent, defaultRemindersFor, eventAlarms, INHERITED, inheritedValues, type InheritedField } from '../services/newEvent';
 import { templateFromEvent } from '../services/templates';
 import { createStyles, fonts, spacing, useTheme } from '../theme';
+import { colorName } from '../utils/colorNames';
 import { confirmAsync, notify } from '../utils/confirm';
 import { deviceTimeZone, formatPauseWindow, parseDayKey, parseTimestamp } from '../utils/dates';
-import { formatAllDayReminder, formatDuration, formatReminder } from '../utils/format';
-import { useStages } from '../utils/idle';
+import { formatDuration, reminderList } from '../utils/format';
 import { newId } from '../utils/id';
 import { useStable } from '../utils/useStable';
 
@@ -36,7 +36,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
   const styles = useStyles();
   const { colors } = useTheme();
   const showToast = useToast();
-  const { calendars, calendarsById, events, saveEvent, deleteEvent, saveTemplate, allTags, notificationPrefs, floatingByDefault, defaultEventMinutes, defaultCalendarId } =
+  const { calendars, calendarsById, events, saveEvent, deleteEvent, saveTemplate, allTags, savedColors, notificationPrefs, floatingByDefault, defaultEventMinutes, defaultCalendarId } =
     useCalendarContext();
   const existing = route.params?.eventId ? events.find((e) => e.id === route.params?.eventId) : undefined;
   const [form, setForm] = useState<Event>(() => {
@@ -46,8 +46,6 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
   });
   const [showEmoji, setShowEmoji] = useState(false);
   const pickerReady = useIconPickerReady();
-  // The screen opens with what fits on it; the sections further down follow right after.
-  const stage = useStages(1);
   // Which state the picker was in when the current touch began, so tapping the icon tile of an open picker closes it
   // instead of closing and reopening it.
   const pickerWasOpen = useRef(false);
@@ -238,9 +236,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
   };
 
   const durationMinutes = form.isAllDay ? 0 : differenceInMinutes(end, start);
-  const reminderSummary = form.reminders.length
-    ? form.reminders.map((m) => (form.isAllDay ? formatAllDayReminder(m, notificationPrefs.allDayTime) : formatReminder(m))).join(', ')
-    : 'None';
+  const reminderSummary = reminderList(form, notificationPrefs.allDayTime) || 'None';
   const invalidRange = form.isAllDay ? endOfDay(end) < startOfDay(start) : end < start;
 
   return (
@@ -304,7 +300,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
           <DateTimeField value={start} onChange={onStart} mode={form.isAllDay ? 'date' : 'datetime'} />
         </View>
         <View style={styles.whenRow}>
-          <Text style={[styles.whenLabel, invalidRange && styles.rangeError]}>{invalidRange ? 'Ends too early' : 'Ends'}</Text>
+          <Text style={[styles.whenLabel, invalidRange && styles.rangeError]}>Ends</Text>
           <DateTimeField value={end} onChange={onEnd} mode={form.isAllDay ? 'date' : 'datetime'} />
         </View>
         {!form.isAllDay ? (
@@ -319,7 +315,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
             ))}
           </ScrollView>
         ) : null}
-        <Divider />
+        <Divider style={form.isAllDay ? styles.allDayGap : undefined} />
         <SwitchRow label="All day" value={form.isAllDay} onValueChange={setAllDay} />
       </Section>
 
@@ -337,7 +333,7 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
 
       <Section>
         <Disclosure label="Repeat" icon="repeat" value={form.recurrenceRule ? describeRRule(form.recurrenceRule, start) : 'Never'}>
-          <RecurrenceEditor value={form.recurrenceRule} start={start} onChange={onRepeat} />
+          <RecurrenceEditor value={form.recurrenceRule} start={start} onChange={onRepeat} summary={false} />
           {form.recurrenceRule ? (
             <>
               <Text style={styles.subheading}>Pauses</Text>
@@ -387,69 +383,65 @@ export function EventEditScreen({ navigation, route }: ScreenProps<'EventEdit'>)
         </Disclosure>
       </Section>
 
-      {stage >= 1 ? (
-        <>
-          <Section>
-            <View style={styles.detailRow}>
-              <Icon name="map-pin" size={20} color={colors.textMuted} />
-              <TextInput
-                style={styles.detailInput}
-                placeholder="Location"
-                accessibilityLabel="Location"
-                placeholderTextColor={colors.textFaint}
-                value={form.location ?? ''}
-                onChangeText={(location) => edit({ location })}
-              />
-            </View>
-            <Divider />
-            <View style={[styles.detailRow, styles.notesRow]}>
-              <Icon name="notes" size={20} color={colors.textMuted} />
-              <TextInput
-                style={[styles.detailInput, styles.notesInput]}
-                placeholder="Notes"
-                accessibilityLabel="Notes"
-                placeholderTextColor={colors.textFaint}
-                value={form.description ?? ''}
-                onChangeText={(description) => update({ description })}
-                multiline
-              />
-            </View>
-          </Section>
+      <Section>
+        <View style={styles.detailRow}>
+          <Icon name="map-pin" size={20} color={colors.textMuted} />
+          <TextInput
+            style={styles.detailInput}
+            placeholder="Location"
+            accessibilityLabel="Location"
+            placeholderTextColor={colors.textFaint}
+            value={form.location ?? ''}
+            onChangeText={(location) => edit({ location })}
+          />
+        </View>
+        <Divider />
+        <View style={[styles.detailRow, styles.notesRow]}>
+          <Icon name="notes" size={20} color={colors.textMuted} />
+          <TextInput
+            style={[styles.detailInput, styles.notesInput]}
+            placeholder="Notes"
+            accessibilityLabel="Notes"
+            placeholderTextColor={colors.textFaint}
+            value={form.description ?? ''}
+            onChangeText={(description) => update({ description })}
+            multiline
+          />
+        </View>
+      </Section>
 
-          <Section>
-            <Disclosure label="Color" icon="pipette" value={form.color ? undefined : 'Same as calendar'} right={<ColorDot color={eventColor} size={18} />}>
-              <ColorPicker value={form.color} inheritColor={calendar?.color} onChange={onColor} />
-            </Disclosure>
-            <Divider />
-            <Disclosure label="Tags" icon="tag" value={form.tags.join(', ') || 'None'}>
-              <View style={styles.disclosed}>
-                <TagEditor value={form.tags} onChange={onTags} suggestions={allTags} />
-              </View>
-            </Disclosure>
-            {!form.isAllDay ? (
-              <>
-                <Divider />
-                <SwitchRow
-                  label="Floating time"
-                  subtitle={
-                    form.floating
-                      ? `Stays at ${format(start, 'h:mm a')} in any time zone`
-                      : `Fixed to ${(form.timeZone ?? deviceTimeZone())?.replace(/_/g, ' ') ?? 'this time zone'}; moves when you travel`
-                  }
-                  value={form.floating === true}
-                  onValueChange={(floating) => update({ floating })}
-                />
-              </>
-            ) : null}
-          </Section>
-
-          <View style={styles.actions}>
-            {existing ? <Button variant="secondary" title="Share event" onPress={shareOut} /> : null}
-            <Button variant="secondary" title="Save as stamp" onPress={saveAsStamp} />
-            {existing ? <Button variant="danger" title="Delete event" onPress={remove} /> : null}
+      <Section>
+        <Disclosure label="Color" icon="pipette" value={form.color ? (colorName(form.color, savedColors) ?? form.color) : 'Same as calendar'} right={<ColorDot color={eventColor} size={18} />}>
+          <ColorPicker value={form.color} inheritColor={calendar?.color} onChange={onColor} />
+        </Disclosure>
+        <Divider />
+        <Disclosure label="Tags" icon="tag" value={form.tags.join(', ') || 'None'}>
+          <View style={styles.disclosed}>
+            <TagEditor value={form.tags} onChange={onTags} suggestions={allTags} />
           </View>
-        </>
-      ) : null}
+        </Disclosure>
+        {!form.isAllDay ? (
+          <>
+            <Divider />
+            <SwitchRow
+              label="Floating time"
+              subtitle={
+                form.floating
+                  ? `Stays at ${format(start, 'h:mm a')} in any time zone`
+                  : `Fixed to ${(form.timeZone ?? deviceTimeZone())?.replace(/_/g, ' ') ?? 'this time zone'}; moves when you travel`
+              }
+              value={form.floating === true}
+              onValueChange={(floating) => update({ floating })}
+            />
+          </>
+        ) : null}
+      </Section>
+
+      <View style={styles.actions}>
+        {existing ? <Button variant="secondary" title="Share event" onPress={shareOut} /> : null}
+        <Button variant="secondary" title="Save as stamp" onPress={saveAsStamp} />
+        {existing ? <Button variant="danger" title="Delete event" onPress={remove} /> : null}
+      </View>
     </ScrollView>
   );
 }
@@ -462,7 +454,8 @@ const useStyles = createStyles((colors) => ({
   feedNoteText: { flex: 1, fontSize: 13, color: colors.textMuted, lineHeight: 18 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: spacing.lg },
   titleInput: { flex: 1, fontSize: 25, fontFamily: fonts.display, color: colors.text, paddingVertical: 8 },
-  whenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8, paddingHorizontal: spacing.lg, paddingTop: 12 },
+  whenRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8, rowGap: 6, paddingHorizontal: spacing.lg, paddingTop: 12 },
+  allDayGap: { marginTop: 12 },
   whenLabel: { fontSize: 16, fontWeight: '500', color: colors.text },
   subheading: { fontSize: 14, fontWeight: '500', color: colors.textMuted, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 4 },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.lg, minHeight: 52 },

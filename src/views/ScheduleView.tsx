@@ -6,7 +6,7 @@ import { foldOf, inFoldOf, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
 import { createStyles, fonts, radius, spacing } from '../theme';
 import { deepText, readableOn, softBg } from '../utils/color';
-import { dayKey, formatFullDay, formatMonthYear, formatTime } from '../utils/dates';
+import { dayKey, formatFullDay, formatMonthYear, formatTime, formatWeekdayFull } from '../utils/dates';
 import { eventLabel } from '../utils/format';
 
 const PAGE_DAYS = 60;
@@ -80,8 +80,8 @@ const ScheduleRow = React.memo(function ScheduleRow({
         style={({ pressed }) => [styles.item, past && styles.past, pressed && styles.pressed]}
       >
         <View style={styles.time}>
-          <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
-          <Text style={styles.timeSub} numberOfLines={1}>{formatTime(o.end)}</Text>
+          <Text style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</Text>
+          <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</Text>
         </View>
         <View style={[styles.block, styles.foldBlock, { backgroundColor: softBg(o.color), borderColor: o.color }]}>
           <View style={styles.body}>
@@ -115,11 +115,11 @@ const ScheduleRow = React.memo(function ScheduleRow({
     >
       <View style={styles.time}>
         {allDay ? (
-          <Text style={styles.timeSub} numberOfLines={1}>All day</Text>
+          <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>All day</Text>
         ) : (
           <>
-            <Text style={styles.timeMain} numberOfLines={1}>{formatTime(o.start)}</Text>
-            <Text style={styles.timeSub} numberOfLines={1}>{live ? `to ${formatTime(o.end)}` : formatTime(o.end)}</Text>
+            <Text style={styles.timeMain} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.start)}</Text>
+            <Text style={styles.timeSub} numberOfLines={1} maxFontSizeMultiplier={1.3}>{formatTime(o.end)}</Text>
           </>
         )}
       </View>
@@ -191,10 +191,6 @@ export const ScheduleView = React.memo(function ScheduleView({
   const loadMore = useCallback(() => startTransition(() => setDays((d) => Math.min(d + PAGE_DAYS, MAX_DAYS))), []);
   const now = new Date();
   const keyExtractor = useCallback((o: Occurrence) => o.key, []);
-  const footer = useMemo(
-    () => <Text style={styles.footer}>{`Showing ${days} days from ${format(fromMs, 'MMM d')}`}</Text>,
-    [styles.footer, days, fromMs],
-  );
 
   return (
     <SectionList
@@ -224,7 +220,7 @@ export const ScheduleView = React.memo(function ScheduleView({
               ]}
               accessibilityLabel={`Open ${formatFullDay(section.day)}`}
             >
-              <Text style={styles.dayTitle}>{format(section.day, 'EEEE d')}</Text>
+              <Text style={styles.dayTitle}>{`${formatWeekdayFull(section.day)}${isSameMonth(section.day, fromMs) ? '' : `, ${format(section.day, 'MMM')}`} ${section.day.getDate()}`}</Text>
               {isToday ? (
                 <View style={styles.today}>
                   <Text style={styles.todayText}>Today</Text>
@@ -244,7 +240,6 @@ export const ScheduleView = React.memo(function ScheduleView({
           onToggleFold={onToggleFold}
         />
       )}
-      ListFooterComponent={footer}
     />
   );
 });
@@ -258,10 +253,11 @@ const useStyles = createStyles((colors) => ({
   today: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   todayText: { fontSize: 13, fontFamily: fonts.medium, color: colors.onPrimary },
   nothing: { fontSize: 14, color: colors.textMuted, marginLeft: 'auto' },
-  item: { flexDirection: 'row', gap: 10, marginBottom: 6 },
+  item: { flexDirection: 'row', gap: 6, marginBottom: 6 },
   past: { opacity: 0.6 },
   pressed: { opacity: 0.7 },
-  time: { width: 66, paddingTop: 10 },
+  // Wide enough for "12:30 PM" at the largest size it grows to.
+  time: { width: 80, paddingTop: 10 },
   timeMain: { fontSize: 14, fontWeight: '500', color: colors.text, fontVariant: ['tabular-nums'] },
   timeSub: { fontSize: 13, color: colors.textMuted, marginTop: 1, fontVariant: ['tabular-nums'] },
   block: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 9 },
@@ -273,5 +269,4 @@ const useStyles = createStyles((colors) => ({
   body: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '500' },
   meta: { fontSize: 14, fontFamily: fonts.regular, opacity: 0.85 },
-  footer: { textAlign: 'center', fontSize: 13, color: colors.textFaint, paddingVertical: spacing.lg },
 }));

@@ -107,11 +107,13 @@ export function IconButton({
   onPress,
   accessibilityLabel,
   size = 40,
+  color,
 }: {
   icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
   size?: number;
+  color?: string;
 }) {
   const styles = useStyles();
   return (
@@ -127,7 +129,7 @@ export function IconButton({
         pressed && styles.iconButtonPressed,
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.55)} />
+      <Icon name={icon} size={Math.round(size * 0.55)} color={color} />
     </Pressable>
   );
 }
@@ -154,12 +156,14 @@ export function Chip({
   onPress,
   onLongPress,
   color,
+  accessibilityHint,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   color?: string;
+  accessibilityHint?: string;
 }) {
   const styles = useStyles();
   return (
@@ -167,6 +171,7 @@ export function Chip({
       onPress={onPress}
       onLongPress={onLongPress}
       disabled={!onPress}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ selected }}
       style={({ pressed, hovered }: PressState) => [
         styles.chip,
@@ -303,9 +308,9 @@ export function Disclosure({
   );
 }
 
-export function Divider() {
+export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
-  return <View style={styles.divider} />;
+  return <View style={[styles.divider, style]} />;
 }
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -379,6 +384,21 @@ export function InfoCard({ text, top }: { text: string; top: number }) {
   );
 }
 
+/** The app's switch: a dark thumb on yellow when on, since white wouldn't show. */
+export function Toggle({ value, onValueChange }: { value: boolean; onValueChange: (v: boolean) => void }) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      trackColor={{ true: colors.primary, false: colors.border }}
+      thumbColor={value ? colors.onPrimary : '#FFFFFF'}
+      // The web Switch has its own prop for the color when on.
+      {...(Platform.OS === 'web' ? { activeThumbColor: colors.onPrimary } : null)}
+    />
+  );
+}
+
 export function SwitchRow({
   label,
   subtitle,
@@ -394,7 +414,6 @@ export function SwitchRow({
   info?: { text: string; open: boolean; onToggle: () => void };
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const [rowHeight, setRowHeight] = useState(0);
   return (
     <View style={[styles.row, info && styles.infoRow]} onLayout={(e) => setRowHeight(e.nativeEvent.layout.height)}>
@@ -409,14 +428,7 @@ export function SwitchRow({
         )}
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={value ? colors.onPrimary : '#FFFFFF'}
-        // The web Switch has its own prop for the color when on.
-        {...(Platform.OS === 'web' ? { activeThumbColor: colors.onPrimary } : null)}
-      />
+      <Toggle value={value} onValueChange={onValueChange} />
       {info?.open ? <InfoCard text={info.text} top={rowHeight} /> : null}
     </View>
   );

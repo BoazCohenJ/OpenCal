@@ -162,10 +162,10 @@ export const WeekView = React.memo(function WeekView({
               onPress={() => onPressDay(day)}
               accessibilityLabel={`Open ${formatFullDay(day)}`}
             >
-              <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]}>{formatWeekdayShort(day)}</Text>
+              <Text style={[styles.dow, isWeekend(day) && !isToday && styles.dowWeekend, isToday && styles.todayText]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatWeekdayShort(day)}</Text>
               {/* A new view when a reused page becomes this week: Android draws a background added later with square corners. */}
               <View key={isToday ? 'today' : 'day'} style={[styles.dateBadge, isToday && styles.dateBadgeToday]}>
-                <Text style={[styles.dateText, isToday && styles.dateTextToday]}>{day.getDate()}</Text>
+                <Text style={[styles.dateText, isToday && styles.dateTextToday]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{day.getDate()}</Text>
               </View>
             </Pressable>
           );

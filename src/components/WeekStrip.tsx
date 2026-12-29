@@ -42,8 +42,17 @@ export const WeekStrip = React.memo(function WeekStrip({
     opacity: slide.interpolate({ inputRange: [-80, 0, 80], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
     transform: [{ translateX: slide }],
   }));
+  // Leaving Day or Schedule mid-slide ends the animation, which mustn't move the next view's date.
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const step = (dir: 1 | -1) => {
     Animated.timing(slide, { toValue: -dir * 80, duration: 110, easing: Easing.in(Easing.quad), useNativeDriver: true, isInteraction: false }).start(() => {
+      if (!mounted.current) return;
       onSelect(addWeeks(day, dir));
       slide.setValue(dir * 80);
       Animated.timing(slide, { toValue: 0, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false }).start();
@@ -117,7 +126,7 @@ const useStyles = createStyles((colors) => ({
   weekday: { fontSize: 12, fontWeight: '500', color: colors.textFaint },
   weekdaySelected: { color: colors.text },
   badge: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  badgeToday: { backgroundColor: colors.primarySoft },
+  badgeToday: { backgroundColor: colors.primarySoft, borderWidth: 2, borderColor: colors.primary },
   badgeSelected: { backgroundColor: colors.ink },
   badgeTodaySelected: { backgroundColor: colors.primary },
   number: { fontSize: 17, fontFamily: fonts.medium, color: colors.text },

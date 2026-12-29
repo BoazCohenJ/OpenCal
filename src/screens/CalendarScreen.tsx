@@ -144,6 +144,9 @@ function assignSlots(before: ReadonlyMap<string, number> | undefined, keys: stri
 }
 
 /** The views drawn as pages. Schedule is one long list, so it isn't kept while another view shows. */
+/** What one step moves by in each view, in words. */
+const PERIOD: Record<ViewMode, string> = { schedule: 'week', day: 'day', week: 'week', month: 'month' };
+
 type PagedMode = Exclude<ViewMode, 'schedule'>;
 const PAGED_MODES: PagedMode[] = ['month', 'week', 'day'];
 
@@ -509,7 +512,11 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
 
   const changeMode = (m: ViewMode) => {
     stopSliding();
-    rememberView(m);
+    // Tabs don't pile up: back goes to the view it all started from, then out of the app.
+    const history = viewHistory.current;
+    if (history[0]?.mode === m) viewHistory.current = [];
+    else if (history.length) viewHistory.current = [history[0]!];
+    else rememberView(m);
     setDirection(0);
     setMode(m);
   };
@@ -1017,7 +1024,11 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           onManageCalendars={() => navigation.navigate('Calendars')}
         />
       ) : null}
-      <View style={styles.main}>
+      <View
+        style={styles.main}
+        importantForAccessibility={viewMenuOpen || peeked?.open ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={viewMenuOpen || !!peeked?.open}
+      >
       {desktop ? (
         <View style={styles.toolbar}>
           <View style={styles.toolbarLeft}>
@@ -1067,8 +1078,14 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
               style={({ pressed }) => [styles.titleButton, pressed && styles.titlePressed]}
               accessibilityRole="button"
               accessibilityLabel={`${title}. Choose a month`}
+              // Swiping belongs to the screen reader when one is on, so these are how it moves through time.
+              accessibilityActions={[
+                { name: 'next', label: `Next ${PERIOD[mode]}` },
+                { name: 'previous', label: `Previous ${PERIOD[mode]}` },
+              ]}
+              onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'next' ? 1 : -1)}
             >
-              <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={1.25} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {title}
               </Text>
               <Icon name="chevron-down" size={20} color={colors.textMuted} />
@@ -1101,7 +1118,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
             <IconButton icon="settings" onPress={() => navigation.navigate('Settings')} accessibilityLabel="Settings" />
           </View>
           {mode === 'day' || mode === 'schedule' ? (
-            <WeekStrip day={shown} today={todayKey} getOccurrences={viewOccurrences} onSelect={onPickDay} />
+            <WeekStrip day={cursor} today={todayKey} getOccurrences={getOccurrences} onSelect={onPickDay} />
           ) : null}
         </View>
       )}
@@ -1251,7 +1268,7 @@ const useStyles = createStyles((colors) => ({
   todayNumber: { fontSize: 12, lineHeight: 15, fontFamily: fonts.display, color: colors.text, includeFontPadding: false },
   todayNumberAway: { color: colors.onPrimary },
   todayTextOn: { color: colors.textFaint },
-  hiddenDot: { position: 'absolute', top: 5, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.surface },
+  hiddenDot: { position: 'absolute', top: 5, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accentText, borderWidth: 2, borderColor: colors.surface },
   body: { flex: 1, overflow: 'hidden', backgroundColor: colors.surface },
   bottomBar: { paddingHorizontal: spacing.md, paddingTop: 10, backgroundColor: colors.surface },
   flex: { flex: 1 },

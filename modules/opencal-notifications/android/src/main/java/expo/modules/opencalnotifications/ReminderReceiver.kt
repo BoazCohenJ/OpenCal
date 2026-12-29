@@ -58,7 +58,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
     val builder = NotificationCompat.Builder(context, channel)
       .setSmallIcon(R.drawable.opencal_notification_icon)
-      .setColor(0xFFE2553A.toInt())
+      .setColor(0xFFFFC91F.toInt())
       .setContentTitle(reminder.title)
       .setContentText(reminder.body)
       .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.body))

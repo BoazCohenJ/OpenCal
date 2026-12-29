@@ -335,4 +335,17 @@ assert.deepEqual(received.map((e) => [e.id, e.title, e.startDate, e.endDate, e.t
   found('Weekly and daily repeats walk rrule period by period', { compared });
 }
 
+// A time typed on its own in New event belongs to the day on screen; a day in the text wins, and on today a passed time means tomorrow.
+{
+  const { parseEventText } = await mod('src/services/naturalLanguage.ts');
+  const now = new Date(2026, 11, 29, 15), shown = new Date(2027, 0, 5, 9);
+  const at = (text, day) => { const { start, end } = parseEventText(text, now, day); return [dayKey(start), start.getHours(), (end - start) / 3600000]; };
+  assert.deepEqual(at('Dentist 7pm', shown), ['2027-01-05', 19, 1]);
+  assert.deepEqual(at('Exam 9am to 11am', shown), ['2027-01-05', 9, 2]);
+  assert.deepEqual(at('Dentist tomorrow 7pm', shown), ['2026-12-30', 19, 1]);
+  assert.deepEqual(at('Dentist Fri 7pm', shown), ['2027-01-01', 19, 1]);
+  assert.deepEqual(at('Dentist 9am', now), ['2026-12-30', 9, 1]);
+  found('A time without a day went to today instead of the day on screen', at('Dentist 7pm', shown));
+}
+
 console.log('All regression assertions passed, including themed prompt queue and editor deletion scopes');
