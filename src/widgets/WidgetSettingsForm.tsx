@@ -55,9 +55,7 @@ export function WidgetSettingsForm({
     <View style={[styles.screen, { paddingTop: embedded ? 0 : insets.top, paddingBottom: insets.bottom }]}>
       {embedded ? null : <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />}
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.kicker}>{WIDGET_LABELS[widgetName] ?? widgetName} widget</Text>
-        {embedded ? null : <Text style={styles.title}>Widget settings</Text>}
-        <Text style={styles.lead}>These apply to this widget only.</Text>
+        <Text style={embedded ? styles.kicker : styles.title}>{WIDGET_LABELS[widgetName] ?? widgetName} widget</Text>
 
         <Section title="Calendars">
           <SwitchRow
@@ -117,7 +115,6 @@ const useStyles = createStyles((colors) => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
   kicker: { fontFamily: fonts.medium, fontSize: 16, color: colors.accentText },
   title: { fontFamily: fonts.displayBold, fontSize: 32, color: colors.text, marginTop: 2 },
-  lead: { fontSize: 14, color: colors.textMuted, marginTop: spacing.sm, marginBottom: spacing.lg, lineHeight: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: spacing.lg },
   box: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   rowName: { flex: 1, fontSize: 16, fontWeight: '500', color: colors.text },

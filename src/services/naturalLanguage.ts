@@ -64,7 +64,7 @@ export function parseEventText(text: string, reference: Date = new Date(), day?:
       end = addHours(start, 1);
     }
     // On today, chrono's own choice stands: a time that has passed means tomorrow.
-    const dated = (['year', 'month', 'day', 'weekday'] as const).some((p) => result.start.isCertain(p)) || /^this\b/i.test(result.text);
+    const dated = (['year', 'month', 'day', 'weekday'] as const).some((p) => result.start.isCertain(p)) || /\bthis\b/i.test(result.text);
     if (day && !dated && !isSameDay(day, reference)) {
       const length = end.getTime() - start.getTime();
       const moved = new Date(day);

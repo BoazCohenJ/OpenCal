@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { COMPACT_MAX_SCALE } from '../components/SpanBar';
 import { createStyles } from '../theme';
 import { minutesSinceMidnight } from '../utils/dates';
 import { HOUR_HEIGHT, PX_PER_MIN } from './layout';
@@ -29,7 +30,7 @@ export const HourGutter = React.memo(function HourGutter() {
   return (
     <View style={{ width: GUTTER_WIDTH, height: GRID_HEIGHT }}>
       {HOURS.map((h) => (
-        <Text key={h} style={[styles.hourLabel, { top: h * HOUR_HEIGHT - 7 }]}>
+        <Text key={h} numberOfLines={1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.hourLabel, { top: h * HOUR_HEIGHT - 7 }]}>
           {hourLabel(h)}
         </Text>
       ))}

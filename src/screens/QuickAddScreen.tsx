@@ -105,6 +105,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
         placeholderTextColor={colors.textFaint}
         accessibilityLabel="Describe the event"
         style={styles.input}
+        maxFontSizeMultiplier={1.3}
         autoFocus
         multiline
         submitBehavior="submit"
@@ -162,7 +163,7 @@ export function QuickAddScreen({ navigation, route }: ScreenProps<'QuickAdd'>) {
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 48 },
-  input: { fontSize: 25, lineHeight: 32, fontFamily: fonts.medium, color: colors.text, minHeight: 80, textAlignVertical: 'top', paddingVertical: 4 },
+  input: { fontSize: 25, lineHeight: 32, fontFamily: fonts.medium, color: colors.text, minHeight: 92, textAlignVertical: 'top', paddingVertical: 4 },
   preview: { borderRadius: radius.lg, padding: 16, gap: 4, minHeight: 138, marginTop: spacing.md },
   previewTitle: { fontSize: 18, fontFamily: fonts.display },
   previewWhen: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginVertical: 4 },

@@ -51,7 +51,7 @@ export const SpanBar = React.memo(function SpanBar({
       {eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={big ? 12 : compact ? 9 : 10} color={fg} /> : null}
       <Text
         numberOfLines={1}
-        maxFontSizeMultiplier={compact ? COMPACT_MAX_SCALE : undefined}
+        maxFontSizeMultiplier={COMPACT_MAX_SCALE}
         style={[styles.text, compact && styles.textCompact, big && styles.textBig, { color: fg }]}
       >
         {eventLabel(occ.event)}

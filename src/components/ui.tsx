@@ -95,7 +95,7 @@ export function Button({
       containerStyle={{ flex, alignSelf }}
       style={[styles.button, small && styles.buttonSmall, { backgroundColor: palette.bg }, disabled && styles.disabled, visual]}
     >
-      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: palette.fg }]}>{title}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={[styles.buttonText, small && styles.buttonTextSmall, { color: palette.fg }]}>{title}</Text>
     </PressableScale>
   );
 }

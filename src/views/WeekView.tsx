@@ -1,7 +1,7 @@
 import { addDays, isSameDay } from 'date-fns';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SpanBar, SPAN_LANE_HEIGHT } from '../components/SpanBar';
+import { COMPACT_MAX_SCALE, SpanBar, SPAN_LANE_HEIGHT } from '../components/SpanBar';
 import { EventGlyph, eventIconKey } from '../components/Icon';
 import { foldOf, isFoldBlock, type FoldInfo } from '../services/fold';
 import { occurrencesByDay, type Occurrence } from '../services/occurrences';
@@ -42,7 +42,7 @@ const WeekBlock = React.memo(function WeekBlock({ occ, top, height, left, width,
         </View>
       ) : null}
       {tall && eventIconKey(occ.event.emoji) ? <EventGlyph value={occ.event.emoji} size={11} color={fg} /> : null}
-      <Text numberOfLines={tall ? 3 : 1} style={[styles.blockText, { color: fg }]}>
+      <Text numberOfLines={tall ? 3 : 1} maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={[styles.blockText, { color: fg }]}>
         {eventLabel(occ.event)}
       </Text>
     </SelectableBlock>
@@ -175,7 +175,7 @@ export const WeekView = React.memo(function WeekView({
       {spans.segments.length > 0 ? (
         <View style={styles.allDayRow}>
           <View style={[styles.allDayGutter, { width: GUTTER_WIDTH }]}>
-            <Text style={styles.allDayLabel}>All day</Text>
+            <Text maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={styles.allDayLabel}>All day</Text>
           </View>
           <View style={styles.allDayBars}>
             <View style={{ height: spanLanes * SPAN_LANE_HEIGHT }}>
@@ -192,7 +192,7 @@ export const WeekView = React.memo(function WeekView({
                   />
                 ))}
             </View>
-            {hiddenSpans > 0 ? <Text style={styles.more}>+{hiddenSpans} more</Text> : null}
+            {hiddenSpans > 0 ? <Text maxFontSizeMultiplier={COMPACT_MAX_SCALE} style={styles.more}>+{hiddenSpans} more</Text> : null}
           </View>
         </View>
       ) : null}

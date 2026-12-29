@@ -88,7 +88,7 @@ export function DayWidget({ c, now, width, height, occurrences }: WidgetProps) {
         <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }} {...open(links.view('day', now))}>
           <TextWidget text={format(now, 'd')} style={{ fontFamily: widgetFonts.displayBold, fontSize: 38, color: c.text }} />
           <FlexWidget style={{ flexDirection: 'column', marginLeft: 8 }}>
-            <TextWidget text={format(now, 'EEEE')} maxLines={1} style={{ fontFamily: widgetFonts.medium, fontSize: 14, color: c.textMuted }} />
+            <TextWidget text={format(now, compact ? 'EEE' : 'EEEE')} maxLines={1} style={{ fontFamily: widgetFonts.medium, fontSize: 14, color: c.textMuted }} />
             <TextWidget text={format(now, compact ? 'MMM' : 'MMMM')} maxLines={1} style={{ fontSize: 13, fontWeight: '600', color: c.textMuted }} />
           </FlexWidget>
         </FlexWidget>
@@ -183,8 +183,10 @@ export function WeekWidget({ c, now, height, occurrences, weekStart, page }: Wid
             <FlexWidget
               key={i}
               {...open(links.view('day', day))}
+              // From 0, or a day with wider contents would get a wider column.
               style={{
                 flex: 1,
+                width: 0,
                 height: 'match_parent',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -239,13 +241,13 @@ export function MonthWidget({
       </Header>
       <FlexWidget style={{ width: 'match_parent', height: 16, flexDirection: 'row', marginTop: 8 }}>
         {Array.from({ length: 7 }, (_, i) => (
-          <FlexWidget key={i} style={{ flex: 1, alignItems: 'center' }}>
+          <FlexWidget key={i} style={{ flex: 1, width: 0, alignItems: 'center' }}>
             <TextWidget text={format(addDays(gridStart, i), 'EEEEE')} style={{ fontSize: 10, fontWeight: '700', color: c.textFaint }} />
           </FlexWidget>
         ))}
       </FlexWidget>
       {Array.from({ length: weeks }, (_, w) => (
-        <FlexWidget key={w} style={{ flex: 1, width: 'match_parent', flexDirection: 'row' }}>
+        <FlexWidget key={w} style={{ flex: 1, height: 0, width: 'match_parent', flexDirection: 'row' }}>
           {Array.from({ length: 7 }, (_, d) => {
             const index = w * 7 + d;
             const day = addDays(gridStart, index);
@@ -259,7 +261,7 @@ export function MonthWidget({
               <FlexWidget
                 key={d}
                 {...open(links.view('day', day))}
-                style={{ flex: 1, height: 'match_parent', flexDirection: 'column', alignItems: 'center', paddingTop: 2, paddingHorizontal: 1 }}
+                style={{ flex: 1, width: 0, height: 'match_parent', flexDirection: 'column', alignItems: 'center', paddingTop: 2, paddingHorizontal: 1 }}
               >
                 <FlexWidget
                   style={{
