@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
-import { FeatureIllustration, type FeatureIllustrationKey, PageHeroIllustration, WelcomeHero } from '../components/OnboardingIllustrations';
+import { FeatureScene, type SceneName } from '../components/OnboardingIllustrations';
 import { Button, PressableScale, Segmented } from '../components/ui';
 import { useCalendarContext } from '../context/CalendarContext';
 import type { RootStackParamList, ScreenProps } from '../navigation/types';
@@ -14,24 +14,29 @@ import { createStyles, fonts, radius, spacing, useTheme, type ThemeMode } from '
 const COLUMN = 520;
 
 interface Feature {
-  illustration: FeatureIllustrationKey;
+  icon: IconName;
+  /** The picture shown above the cards while this one is picked. */
+  scene: SceneName;
   title: string;
   text: string;
 }
 
 const ADDING: Feature[] = [
   {
-    illustration: 'tap-slot',
+    icon: 'plus',
+    scene: 'tap-slot',
     title: 'Tap an empty time',
     text: 'An event appears there. Drag it to move it, or its handles to change the length.',
   },
   {
-    illustration: 'quick-add',
+    icon: 'sparkles',
+    scene: 'quick-add',
     title: 'Or press + and type',
     text: 'Write “Lunch with Dana Fri 1pm at Cafe X” and OpenCal fills in the rest.',
   },
   {
-    illustration: 'stamps',
+    icon: 'stamp',
+    scene: 'stamps',
     title: 'Stamps',
     text: 'Save events you add often, like coffee or gym, and drop one on any free slot.',
   },
@@ -39,17 +44,20 @@ const ADDING: Feature[] = [
 
 const DIFFERENT: Feature[] = [
   {
-    illustration: 'pause-repeat',
+    icon: 'pause',
+    scene: 'pause-repeat',
     title: 'Pause a repeat',
     text: 'Skip a holiday or school break. The repeat picks up again on its own.',
   },
   {
-    illustration: 'quiet-time',
+    icon: 'moon',
+    scene: 'quiet-time',
     title: 'Quiet time',
     text: 'Schedule silent or Do Not Disturb windows like events.',
   },
   {
-    illustration: 'alarms',
+    icon: 'alarm-clock',
+    scene: 'alarms',
     title: 'Alarms',
     text: 'Turn any reminder into an alarm that rings until you dismiss or snooze it.',
   },
@@ -127,14 +135,14 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
 
   const pages = [
     <View key="welcome" style={styles.centerPage}>
-      <WelcomeHero />
+      <Logo size={132} variant="tile" />
       <Text style={styles.hero}>Welcome to OpenCal</Text>
       <Text style={styles.lead}>
         A calendar that lives on your phone. No account, no ads, no Google services.
       </Text>
     </View>,
-    <FeaturePage key="adding" variant="adding" title="Add events your way" features={ADDING} />,
-    <FeaturePage key="different" variant="different" title="Things most calendars don’t do" features={DIFFERENT} />,
+    <FeaturePage key="adding" title="Add events your way" features={ADDING} />,
+    <FeaturePage key="different" title="Things most calendars don’t do" features={DIFFERENT} />,
     <View key="yours" style={styles.page}>
       <Text style={styles.title}>Pick a look</Text>
       <Segmented<ThemeMode>
@@ -170,13 +178,13 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
     <View key="start" style={styles.page}>
       <Text style={styles.title}>Bring your calendar along</Text>
       <ChoiceCard
-        illustration="import-ics"
+        icon="calendar"
         title="Import events"
         text="From Google Calendar, Apple Calendar or Outlook (.ics files), or restore an OpenCal backup."
         onPress={() => finish('ImportExport')}
       />
       <ChoiceCard
-        illustration="sync-server"
+        icon="repeat"
         title="Sync with your own server"
         text="Keep several devices in step, and let an AI assistant add events for you."
         onPress={() => finish('Sync')}
@@ -243,22 +251,15 @@ export function OnboardingScreen({ navigation }: ScreenProps<'Onboarding'>) {
   );
 }
 
-function FeaturePage({
-  variant,
-  title,
-  features,
-}: {
-  variant: 'adding' | 'different';
-  title: string;
-  features: Feature[];
-}) {
+/** Feature cards under a picture; tapping a card shows that feature in the picture. */
+function FeaturePage({ title, features }: { title: string; features: Feature[] }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [activeIndex, setActiveIndex] = useState(0);
   return (
     <View style={styles.page}>
       <Text style={styles.title}>{title}</Text>
-      <PageHeroIllustration variant={variant} activeIndex={activeIndex} />
+      <FeatureScene name={features[activeIndex]!.scene} />
       <View style={styles.featureList}>
         {features.map((f, idx) => {
           const active = idx === activeIndex;
@@ -271,7 +272,9 @@ function FeaturePage({
                 accessibilityState={{ selected: active }}
                 style={({ pressed }) => [styles.featureCard, pressed && styles.featureCardPressed]}
               >
-                <FeatureIllustration kind={f.illustration} size={52} active={active} />
+                <View style={[styles.featureIcon, active && styles.featureIconActive]}>
+                  <Icon name={f.icon} size={22} color={active ? colors.onPrimary : colors.accentText} />
+                </View>
                 <View style={styles.featureBody}>
                   <Text style={styles.featureTitle}>{f.title}</Text>
                   <Text style={styles.featureText}>{f.text}</Text>
@@ -286,12 +289,12 @@ function FeaturePage({
 }
 
 function ChoiceCard({
-  illustration,
+  icon,
   title,
   text,
   onPress,
 }: {
-  illustration: FeatureIllustrationKey;
+  icon: IconName;
   title: string;
   text: string;
   onPress: () => void;
@@ -308,7 +311,9 @@ function ChoiceCard({
         android_ripple={{ color: colors.surfaceAlt }}
         style={[styles.card, styles.choice]}
       >
-        <FeatureIllustration kind={illustration} size={52} />
+        <View style={styles.featureIcon}>
+          <Icon name={icon} size={22} color={colors.accentText} />
+        </View>
         <View style={styles.featureBody}>
           <Text style={styles.featureTitle}>{title}</Text>
           <Text style={styles.featureText}>{text}</Text>
@@ -360,6 +365,7 @@ const useStyles = createStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  featureIconActive: { backgroundColor: colors.primary },
   featureBody: { flex: 1, gap: 2 },
   featureTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   featureText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
