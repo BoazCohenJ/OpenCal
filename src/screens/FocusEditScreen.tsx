@@ -162,7 +162,7 @@ export function FocusEditScreen({ navigation, route }: ScreenProps<'FocusEdit'>)
       </Section>
 
       <Section title="Repeat">
-        <RecurrenceEditor value={form.recurrenceRule} start={start} onChange={(recurrenceRule) => update({ recurrenceRule })} />
+        <View style={styles.repeat}><RecurrenceEditor value={form.recurrenceRule} start={start} onChange={(recurrenceRule) => update({ recurrenceRule })} /></View>
       </Section>
 
       {existing ? (
@@ -180,6 +180,7 @@ export function FocusEditScreen({ navigation, route }: ScreenProps<'FocusEdit'>)
 const useStyles = createStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 48 },
+  repeat: { paddingTop: 12 },
   kindCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

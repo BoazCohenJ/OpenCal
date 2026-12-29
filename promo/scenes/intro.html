@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>OpenCal promo: intro</title>
 <style>
-  @font-face { font-family: F6; src: url(../../node_modules/@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf); }
-  @font-face { font-family: F8; src: url(../../node_modules/@expo-google-fonts/fraunces/800ExtraBold/Fraunces_800ExtraBold.ttf); }
-  @font-face { font-family: F8i; src: url(../../node_modules/@expo-google-fonts/fraunces/800ExtraBold_Italic/Fraunces_800ExtraBold_Italic.ttf); }
+  @font-face { font-family: F6; src: url(../../node_modules/@expo-google-fonts/rubik/600SemiBold/Rubik_600SemiBold.ttf); }
+  @font-face { font-family: F8; src: url(../../node_modules/@expo-google-fonts/rubik/800ExtraBold/Rubik_800ExtraBold.ttf); }
+  @font-face { font-family: F8i; src: url(../../node_modules/@expo-google-fonts/rubik/800ExtraBold_Italic/Rubik_800ExtraBold_Italic.ttf); }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0a08; }
   svg { display: block; }
   text { font-kerning: normal; }
@@ -63,7 +63,7 @@ function build() {
         <path d="M${side === 'l' ? '952 476 L1004 600' : '1048 476 L996 600'}" stroke="#8C6E53" stroke-width="4" opacity=".7"/>
       </g>
       <g id="flap-${side}-in">
-        <polygon points="${flapPts(pts)}" fill="url(#lining)" stroke="#5E1E14" stroke-width="3" stroke-linejoin="round"/>
+        <polygon points="${flapPts(pts)}" fill="url(#lining)" stroke="#7A5600" stroke-width="3" stroke-linejoin="round"/>
         <polygon points="${flapPts(pts)}" fill="url(#quilt)" opacity=".5"/>
       </g>
     </g>`;
@@ -79,8 +79,8 @@ function build() {
         <g transform="translate(${PHONE.x} ${PHONE.y}) scale(${400 / FINAL_SCALE / 1000}) translate(-500 -500)">${logoMark('pl')}</g>
       </g>
       <g id="pocket">
-        <path d="M${PHONE.x - 46} 742 Q${PHONE.x} 750 ${PHONE.x + 46} 740 L${PHONE.x + 44} 808 Q${PHONE.x} 814 ${PHONE.x - 44} 808 Z" fill="#9B3424" stroke="#6E2217" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M${PHONE.x - 38} 752 Q${PHONE.x} 759 ${PHONE.x + 38} 750" stroke="#FFD2C4" stroke-width="2" stroke-dasharray="6 5" fill="none" opacity=".6"/>
+        <path d="M${PHONE.x - 46} 742 Q${PHONE.x} 750 ${PHONE.x + 46} 740 L${PHONE.x + 44} 808 Q${PHONE.x} 814 ${PHONE.x - 44} 808 Z" fill="#E0A60E" stroke="#8A6200" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M${PHONE.x - 38} 752 Q${PHONE.x} 759 ${PHONE.x + 38} 750" stroke="#FFF0BF" stroke-width="2" stroke-dasharray="6 5" fill="none" opacity=".6"/>
       </g>
     </g>`;
 
@@ -91,13 +91,13 @@ function build() {
     <defs>
       ${bricks}
       <pattern id="quilt" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <path d="M0 0H28M0 0V28" stroke="#FFD2C4" stroke-width="1.5" stroke-dasharray="4 4" opacity=".5"/>
+        <path d="M0 0H28M0 0V28" stroke="#FFF0BF" stroke-width="1.5" stroke-dasharray="4 4" opacity=".5"/>
       </pattern>
       <linearGradient id="coatGrad" x1="820" y1="0" x2="1180" y2="0" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#9A7A5C"/><stop offset=".45" stop-color="${COAT}"/><stop offset="1" stop-color="${COAT_DARK}"/>
       </linearGradient>
       <linearGradient id="lining" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${TOMATO}"/><stop offset="1" stop-color="#A8392A"/>
+        <stop offset="0" stop-color="${YELLOW}"/><stop offset="1" stop-color="#D99A00"/>
       </linearGradient>
       <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#FFD9A0" stop-opacity=".42"/><stop offset="1" stop-color="#FFD9A0" stop-opacity=".06"/>
@@ -179,8 +179,8 @@ function build() {
       <rect id="dark" x="-4000" y="-4000" width="10000" height="10000" fill="#050403"/>
       <g id="catEyes"><ellipse cx="596" cy="864" rx="7" ry="4" fill="#B7E36A"/><ellipse cx="622" cy="864" rx="7" ry="4" fill="#B7E36A"/></g>
       <g id="eyes">
-        <ellipse id="eye-l" cx="982" cy="425" rx="8" ry="4.5" fill="${CREAM}"/>
-        <ellipse id="eye-r" cx="1018" cy="425" rx="8" ry="4.5" fill="${CREAM}"/>
+        <ellipse id="eye-l" cx="982" cy="425" rx="8" ry="4.5" fill="${WHITE}"/>
+        <ellipse id="eye-r" cx="1018" cy="425" rx="8" ry="4.5" fill="${WHITE}"/>
       </g>
       <g id="bubbles"></g>
       ${shhText}
@@ -224,9 +224,9 @@ function buildBubbles() {
     const h = lines.length * LH + PADY * 2 - (LH - FS) + 6;
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     el.innerHTML = `
-      <polygon points="${BX + 34},${BY - 4} ${BX + 88},${BY - 4} ${TIP[0]},${TIP[1]}" fill="${CREAM}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
-      <rect x="${BX}" y="${BY - h}" width="${w}" height="${h}" rx="30" fill="${CREAM}" stroke="${INK}" stroke-width="5"/>
-      <polygon points="${BX + 37},${BY - 8} ${BX + 85},${BY - 8} ${TIP[0] + 4},${TIP[1] - 8}" fill="${CREAM}"/>
+      <polygon points="${BX + 34},${BY - 4} ${BX + 88},${BY - 4} ${TIP[0]},${TIP[1]}" fill="${WHITE}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+      <rect x="${BX}" y="${BY - h}" width="${w}" height="${h}" rx="30" fill="${WHITE}" stroke="${INK}" stroke-width="5"/>
+      <polygon points="${BX + 37},${BY - 8} ${BX + 85},${BY - 8} ${TIP[0] + 4},${TIP[1] - 8}" fill="${WHITE}"/>
       ${lines.map((_, li) => `<text x="${BX + PADX}" y="${BY - h + PADY + FS * 0.8 + li * LH}" font-family="F6" font-size="${FS}" fill="${INK}"></text>`).join('')}`;
     g.appendChild(el);
     // Per-character timestamps with pauses after punctuation.
@@ -249,7 +249,7 @@ function buildBubbles() {
   bubbles.tip = TIP;
 }
 
-// "Shhhh..." written letter by letter in tomato pen, in the scene just above the open side of the
+// "Shhhh..." written letter by letter in yellow pen, in the scene just above the open side of the
 // coat, so the camera's dive carries it out of frame.
 const shh = [];
 function buildShh() {
@@ -266,7 +266,7 @@ function buildShh() {
     m.textContent = SHH.slice(0, i + 1);
     const right = X0 + m.getComputedTextLength();
     inner.push(`<clipPath id="sc${i}"><rect id="scr${i}" x="${x - 14}" y="${Y - FS}" width="0" height="${FS * 1.4}"/></clipPath>
-      <text x="${x}" y="${Y}" font-family="F8i" font-size="${FS}" fill="${TOMATO_NIGHT}" clip-path="url(#sc${i})">${ch}</text>`);
+      <text x="${x}" y="${Y}" font-family="F8i" font-size="${FS}" fill="${YELLOW_NIGHT}" clip-path="url(#sc${i})">${ch}</text>`);
     const dt = ch === '.' ? 0.05 : 0.075;
     const t0 = shh.length ? shh[shh.length - 1].t1 : T.shh;
     shh.push({ w: right - x + 28, t0, t1: t0 + dt });
@@ -274,7 +274,7 @@ function buildShh() {
   });
   m.remove();
   g.innerHTML = `<g transform="rotate(-6 ${X0} ${Y})">${inner.join('')}
-    <path id="shhLine" d="M${X0 + 6} ${Y + 20} Q ${X0 + total / 2} ${Y + 10} ${X0 + total - 24} ${Y + 22}" pathLength="1" stroke="${TOMATO_NIGHT}" stroke-width="6" stroke-linecap="round" fill="none"/></g>`;
+    <path id="shhLine" d="M${X0 + 6} ${Y + 20} Q ${X0 + total / 2} ${Y + 10} ${X0 + total - 24} ${Y + 22}" pathLength="1" stroke="${YELLOW_NIGHT}" stroke-width="6" stroke-linecap="round" fill="none"/></g>`;
   CUES.push({ t: T.shh, type: 'hiss', dur: shh[shh.length - 1].t1 - T.shh + 0.35 });
 }
 

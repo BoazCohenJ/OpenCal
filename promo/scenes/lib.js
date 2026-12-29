@@ -2,11 +2,12 @@
 // window.DURATION (seconds), window.seek(t) (draws the frame at t) and window.CUES
 // (sound effects the audio script synthesizes: [{ t, type, ...params }]).
 /* eslint-disable no-unused-vars */
-const TOMATO = '#E2553A';
-const TOMATO_NIGHT = '#F06A4D';
-const CREAM = '#FFFCF7';
-const PAPER = '#F5EFE6';
-const INK = '#221D17';
+// The app's own palette (src/theme.tsx).
+const YELLOW = '#FFC91F';
+const YELLOW_NIGHT = '#FFCF33';
+const WHITE = '#FFFFFF';
+const PAPER = '#F1F3F5';
+const INK = '#101317';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,25 +53,27 @@ function openRing(cx, cy, r) {
 }
 
 /**
- * The OpenCal mark in a 1000×1000 box (mirrors make-logo.js). The pen circle gets
+ * The OpenCal app icon tile in a 1000×1000 box (mirrors make-logo.js). The pen circle gets
  * id `${id}-ring` with pathLength=1 so scenes can draw it on with stroke-dashoffset.
  */
-function logoMark(id, { page = CREAM, ink = INK, dot = TOMATO, shadow = true } = {}) {
+function logoMark(id, { shadow = true } = {}) {
   const x = 140, y = 190, w = 720, h = 690, r = 120, band = 180;
   const ringW = 64, ringH = 150, ringY = y - 70;
-  const cx = 500, cy = y + band + (h - band) / 2, cr = 138, stroke = 56;
+  const cx = 500, cy = y + band + (h - band) / 2, cr = 138;
   return `
     <defs>
-      <clipPath id="${id}-page"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath>
       <filter id="${id}-lift" x="-20%" y="-20%" width="140%" height="140%">
-        <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#3A1A10" flood-opacity="${shadow ? 0.28 : 0}"/>
+        <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="${INK}" flood-opacity="${shadow ? 0.2 : 0}"/>
       </filter>
     </defs>
-    <g filter="url(#${id}-lift)"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${page}"/></g>
-    <g clip-path="url(#${id}-page)"><rect x="${x}" y="${y}" width="${w}" height="${band}" fill="${ink}"/></g>
-    <rect x="${330 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${page}" stroke="${ink}" stroke-width="22"/>
-    <rect x="${670 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${page}" stroke="${ink}" stroke-width="22"/>
-    <path id="${id}-ring" d="${openRing(cx, cy, cr)}" pathLength="1" fill="none" stroke="${dot}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    <g filter="url(#${id}-lift)"><rect width="1000" height="1000" rx="224" fill="${YELLOW}"/></g>
+    <g transform="translate(100 100) scale(0.8)">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${INK}"/>
+      <rect x="${330 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${INK}"/>
+      <rect x="${670 - ringW / 2}" y="${ringY}" width="${ringW}" height="${ringH}" rx="${ringW / 2}" fill="${INK}"/>
+      <rect x="${x}" y="${y + band - 20}" width="${w}" height="24" fill="${YELLOW}"/>
+      <path id="${id}-ring" d="${openRing(cx, cy, cr)}" pathLength="1" fill="none" stroke="${YELLOW}" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>`;
 }
 
 /** Sets a pathLength=1 path to be drawn on to fraction p. */

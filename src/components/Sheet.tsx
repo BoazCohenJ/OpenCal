@@ -59,6 +59,17 @@ export function Sheet({
   );
 }
 
+/**
+ * What was in the sheet stays in it while it slides away. The state behind it is usually cleared the
+ * moment it closes, which would otherwise swap the title and empty the sheet on its way out.
+ */
+const KeepWhileClosing = React.memo(
+  function KeepWhileClosing({ children }: { open: boolean; children: React.ReactNode }) {
+    return <>{children}</>;
+  },
+  (_, next) => !next.open,
+);
+
 /** Mounted only while open or animating out, so every open gets fresh native Animated nodes. */
 function SheetBody({
   visible,
@@ -181,22 +192,24 @@ function SheetBody({
             : { transform: [{ translateY: sheetTranslateY }] },
         ]}
       >
-        <View {...(!desktop ? dragResponder.panHandlers : undefined)}>
-          {desktop ? null : <View style={styles.handle} />}
-          {/* Without a title there's only the handle, the backdrop and Back to close with; desktop has no handle. */}
-          {title || desktop ? (
-            <View style={styles.header}>
-              <Text style={styles.title} numberOfLines={1}>
-                {title}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
-                <Text style={styles.action}>{actionLabel}</Text>
-              </Pressable>
-            </View>
-          ) : null}
-          {header}
-        </View>
-        {children}
+        <KeepWhileClosing open={visible}>
+          <View {...(!desktop ? dragResponder.panHandlers : undefined)}>
+            {desktop ? null : <View style={styles.handle} />}
+            {/* Without a title there's only the handle, the backdrop and Back to close with; desktop has no handle. */}
+            {title || desktop ? (
+              <View style={styles.header}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {title}
+                </Text>
+                <Pressable accessibilityRole="button" onPress={onAction ?? onClose} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+                  <Text style={styles.action}>{actionLabel}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {header}
+          </View>
+          {children}
+        </KeepWhileClosing>
       </Animated.View>
     </KeyboardAvoidingView>
   );

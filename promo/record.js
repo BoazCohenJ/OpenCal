@@ -7,6 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const puppeteer = require('puppeteer-core');
 const { demoData } = require('./demo-data');
+const { NOW, TIME_ZONE, shiftClock } = require('./clock');
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const FFMPEG = fs.existsSync('D:\\FFmpeg\\bin\\ffmpeg.exe') ? 'D:\\FFmpeg\\bin\\ffmpeg.exe' : 'ffmpeg';
@@ -22,7 +23,7 @@ const INJECT = () => {
   const dot = document.createElement('div');
   Object.assign(dot.style, {
     position: 'fixed', width: '44px', height: '44px', margin: '-22px 0 0 -22px', borderRadius: '50%',
-    background: 'rgba(34,29,23,0.22)', border: '2px solid rgba(255,252,247,0.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)',
+    background: 'rgba(16,19,23,0.22)', border: '2px solid rgba(255,255,255,0.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)',
     pointerEvents: 'none', zIndex: 99999, opacity: 0, transform: 'scale(.6)', transition: 'opacity .18s, transform .18s',
   });
   document.body.appendChild(dot);
@@ -103,10 +104,11 @@ function makeApi(page) {
       const { x, y } = await find(text, opts);
       await tapAt(x, y, 110, opts);
     },
-    /** Logs where an element is, so the scene can circle it in tomato pen. */
-    highlight: async (text, opts) => {
+    /** Logs where an element is, so the scene can circle it in pen. */
+    /** Circle a text; `above` grows the circle upwards to take in the line over it. */
+    highlight: async (text, { above = 0, ...opts } = {}) => {
       const { rect } = await find(text, opts);
-      mark('mark', { rect, label: text });
+      mark('mark', { rect: { ...rect, y: rect.y - above, h: rect.h + above }, label: text });
     },
     longPress: async (text, opts) => {
       const { x, y } = await find(text, opts);
@@ -194,19 +196,33 @@ function makeApi(page) {
   };
 }
 
+/** Opens an event's editor from Schedule (tap shows its details first). */
+const openEditor = async (a, title) => {
+  await a.tap('Schedule');
+  await a.sleep(900);
+  await a.scrollTo(title, 420, { index: 0 });
+  await a.tap(title, { index: 0 });
+  await a.sleep(900);
+  await a.tap('Edit');
+  await a.sleep(1000);
+};
+
 // Each clip: optional setup (not recorded), then the recorded script.
 const CLIPS = {
   views: {
-    async run(a) {
-      await a.sleep(600);
-      await a.swipe(330, 470, 70, 470, 300);
+    theme: 'dark',
+    async setup(a) {
+      await a.tap('Schedule');
       await a.sleep(900);
-      await a.swipe(70, 470, 330, 470, 300);
+    },
+    async run(a) {
+      await a.sleep(500);
+      await a.tap('Day');
       await a.sleep(800);
       await a.tap('Week');
-      await a.sleep(1100);
-      await a.tap('Day');
-      await a.sleep(1100);
+      await a.sleep(800);
+      await a.tap('Month');
+      await a.sleep(1300);
     },
   },
   quickadd: {
@@ -216,15 +232,14 @@ const CLIPS = {
     },
     async run(a) {
       await a.sleep(400);
-      await a.tap('Quick add with natural language');
+      await a.tap('New event');
       await a.sleep(900);
       await a.type('Lunch with Sam tomorrow 1pm at Cafe Nero', 16);
-      await a.highlight('Sat, Sep', { exact: false });
+      await a.sleep(300);
+      await a.highlight('Thu, Jan 14', { exact: false });
       await a.sleep(900);
-      await a.tap('Review & confirm');
-      await a.sleep(1000);
-      await a.tap('Save');
-      await a.sleep(1600);
+      await a.tap('Add event');
+      await a.sleep(2200);
     },
   },
   stamp: {
@@ -232,12 +247,12 @@ const CLIPS = {
       await a.tap('Day');
       await a.sleep(900);
     },
-    async run(a, { stampY = 560 } = {}) {
+    async run(a) {
       await a.sleep(500);
-      await a.tapAt(220, stampY);
+      await a.tapAt(220, 390);
       await a.sleep(1000);
-      await a.tap('Coffee');
-      await a.sleep(350);
+      await a.tap('Add Coffee here');
+      await a.sleep(450);
       await a.highlight('Undo');
       await a.sleep(1650);
     },
@@ -246,11 +261,6 @@ const CLIPS = {
     async setup(a) {
       await a.tap('Day');
       await a.sleep(900);
-      await a.page.mouse.move(200, 600);
-      await a.page.mouse.wheel({ deltaY: -3000 });
-      await a.sleep(600);
-      await a.scrollTo('Emails', 250);
-      await a.sleep(500);
     },
     async run(a) {
       await a.sleep(400);
@@ -265,43 +275,35 @@ const CLIPS = {
     },
   },
   pause: {
-    async setup(a) {
-      await a.tap('Schedule');
-      await a.sleep(900);
-    },
+    setup: (a) => openEditor(a, 'Yoga'),
     async run(a) {
       await a.sleep(400);
-      await a.tap('Yoga', { exact: false, index: 0 });
-      await a.sleep(1000);
-      await a.scroll(-420);
-      await a.sleep(700);
+      await a.tap('Repeat');
+      await a.sleep(900);
+      await a.scroll(-330);
+      await a.sleep(600);
       await a.tap('Add pause');
       await a.sleep(900);
-      await a.tap('28', { index: -1 });
+      await a.tap('18', { index: -1 });
       await a.sleep(450);
-      await a.tap('10', { index: -1 });
+      await a.tap('31', { index: -1 });
       await a.sleep(700);
       await a.tap('Add');
       await a.sleep(900);
-      await a.highlight('Sep 28', { exact: false });
-      await a.sleep(900);
+      await a.highlight('Jan 18', { exact: false });
+      await a.sleep(1100);
     },
   },
   reminder: {
     theme: 'dark',
-    async setup(a) {
-      await a.tap('Schedule');
-      await a.sleep(900);
-    },
+    setup: (a) => openEditor(a, 'Design review'),
     async run(a) {
       await a.sleep(400);
-      await a.tap('Design review');
-      await a.sleep(1000);
-      await a.scroll(-520);
-      await a.sleep(700);
+      await a.tap('Reminders');
+      await a.sleep(900);
       await a.tap('Custom…', { index: -1 });
       await a.sleep(1000);
-      await a.tap('20', { index: -1 });
+      await a.tap('Type a value', { index: -1 });
       await a.sleep(400);
       await a.page.keyboard.down('Control');
       await a.page.keyboard.press('KeyA');
@@ -311,30 +313,7 @@ const CLIPS = {
       await a.tap('Add reminder');
       await a.sleep(700);
       await a.highlight('7 minutes before');
-      await a.sleep(800);
-    },
-  },
-  colors: {
-    async setup(a) {
-      await a.tap('Schedule');
-      await a.sleep(900);
-    },
-    async run(a) {
-      await a.sleep(300);
-      await a.tap('1:1 with Ana');
-      await a.sleep(900);
-      await a.scroll(-600, 420);
-      await a.sleep(150);
-      await a.scroll(-600, 420);
-      await a.sleep(500);
-      await a.tap('Poppy');
-      await a.sleep(500);
-      await a.tap('Emerald');
-      await a.sleep(500);
-      await a.tap('Violet');
-      await a.sleep(600);
-      await a.tap('Pick from color wheel');
-      await a.sleep(1300);
+      await a.sleep(1100);
     },
   },
   defaults: {
@@ -360,10 +339,10 @@ const CLIPS = {
   wheel: {
     theme: 'dark',
     async setup(a) {
-      await a.tap('Schedule');
-      await a.sleep(900);
-      await a.tap('1:1 with Ana');
-      await a.sleep(1000);
+      await openEditor(a, '1:1 with Ana');
+      await a.scrollTo('Color', 300);
+      await a.tap('Color');
+      await a.sleep(600);
       await a.scrollTo('Pick from color wheel', 520);
       await a.sleep(500);
     },
@@ -412,13 +391,13 @@ const CLIPS = {
     },
     async run(a) {
       await a.sleep(500);
-      await a.tap('Add Do Not Disturb');
+      await a.tap('Do Not Disturb', { exact: false, index: -1 });
       await a.sleep(1000);
       await a.tap('Mondays 5–6 PM');
-      await a.sleep(250);
-      await a.highlight('Weekly');
-      await a.sleep(850);
+      await a.sleep(1000);
       await a.tap('Save');
+      await a.sleep(800);
+      await a.highlight('Every week on Mon', { exact: false, above: 20 });
       await a.sleep(1500);
     },
   },
@@ -431,8 +410,10 @@ async function recordClip(browser, name) {
   const theme = clip.theme ?? 'light';
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: theme }]);
   page.on('framenavigated', (f) => f === page.mainFrame() && console.log('  navigated', f.url()));
+  await page.emulateTimezone(TIME_ZONE);
+  await page.evaluateOnNewDocument(shiftClock, NOW - Date.now());
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  const { cals, events, templates } = demoData();
+  const { cals, events, templates } = demoData(NOW);
   await page.evaluate((c, e, t, s) => {
     localStorage.clear();
     localStorage.setItem('calendar-app.calendars', JSON.stringify(c));
@@ -501,29 +482,6 @@ function writeIndex() {
 `);
 }
 
-async function stills(browser) {
-  // Month view in light and dark for the theme-flip transition.
-  for (const scheme of ['light', 'dark']) {
-    const page = await browser.newPage();
-    await page.setViewport({ width: W, height: H, deviceScaleFactor: DPR, isMobile: true, hasTouch: true });
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    const { cals, events, templates } = demoData();
-    await page.evaluate((c, e, t, s) => {
-      localStorage.clear();
-      localStorage.setItem('calendar-app.calendars', JSON.stringify(c));
-      localStorage.setItem('calendar-app.events', JSON.stringify(e));
-      localStorage.setItem('calendar-app.templates', JSON.stringify(t));
-      localStorage.setItem('calendar-app.settings', JSON.stringify({ themeMode: s }));
-    }, cals, events, templates, scheme);
-    await page.reload({ waitUntil: 'networkidle0' });
-    await page.waitForFunction(() => document.body.innerText.includes('Schedule'), { timeout: 90000 });
-    await sleep(1200);
-    await page.screenshot({ path: path.join(OUT, `month-${scheme}.png`) });
-    await page.close();
-    console.log(`still month-${scheme}`);
-  }
-}
-
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await puppeteer.launch({
@@ -532,12 +490,9 @@ async function stills(browser) {
     // A horizontal touch swipe would otherwise trigger the browser's swipe-back navigation.
     args: ['--hide-scrollbars', '--force-device-scale-factor=2', '--overscroll-history-navigation=0', '--disable-features=OverscrollHistoryNavigation'],
   });
-  const names = args.length ? args : [...Object.keys(CLIPS), 'stills'];
+  const names = args.length ? args : Object.keys(CLIPS);
   try {
-    for (const name of names) {
-      if (name === 'stills') await stills(browser);
-      else await recordClip(browser, name);
-    }
+    for (const name of names) await recordClip(browser, name);
   } finally {
     await browser.close(); // also on failure, so no Edge instances are left behind
   }

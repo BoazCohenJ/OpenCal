@@ -34,7 +34,7 @@ function demoData(now = new Date()) {
     // Recurring backbone, started weeks ago so past weeks aren't empty.
     ev('work', 'Standup', monday - 35, 9, 30, 9, 45, { recurrenceRule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR' }),
     ev('fitness', 'Evening run', monday - 35, 18, 0, 19, 0, { emoji: 'icon:walk', recurrenceRule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE,FR' }),
-    ev('fitness', 'Yoga', monday - 29, 7, 0, 8, 0, { emoji: 'icon:gym', recurrenceRule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=SA' }),
+    ev('fitness', 'Yoga', monday - 30, 7, 0, 8, 0, { emoji: 'icon:gym', recurrenceRule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=SA' }),
     // Today and this week.
     ev('personal', 'Emails', 0, 8, 0, 8, 45, { emoji: 'icon:write' }),
     ev('work', 'Design review', 0, 10, 0, 11, 0, { emoji: 'icon:work', location: 'Studio' }),
@@ -42,7 +42,7 @@ function demoData(now = new Date()) {
     ev('personal', 'Coffee with John', -2, 16, 0, 16, 45, { emoji: 'icon:coffee' }),
     ev('personal', 'Dinner party', 1, 19, 30, 22, 0, { emoji: 'icon:drinks', location: "Maya's place" }),
     ev('personal', 'Dentist', 3, 8, 30, 9, 15, { emoji: 'icon:doctor' }),
-    ev('work', 'Sprint planning', 4, 11, 0, 12, 30, { emoji: 'icon:laptop' }),
+    ev('work', 'Sprint demo', 4, 11, 0, 12, 30, { emoji: 'icon:laptop' }),
     ev('personal', 'Movie night', 5, 20, 0, 22, 30, { emoji: 'icon:movie' }),
     // Scattered one-offs, past and future.
     ev('personal', 'Farmers market', -20, 10, 0, 12, 0, { emoji: 'icon:shopping' }),

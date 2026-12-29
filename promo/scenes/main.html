@@ -4,41 +4,41 @@
 <meta charset="utf-8">
 <title>OpenCal promo: main</title>
 <style>
-  @font-face { font-family: F6; src: url(../../node_modules/@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.ttf); }
-  @font-face { font-family: F8; src: url(../../node_modules/@expo-google-fonts/fraunces/800ExtraBold/Fraunces_800ExtraBold.ttf); }
-  @font-face { font-family: F5i; src: url(../../node_modules/@expo-google-fonts/fraunces/500Medium_Italic/Fraunces_500Medium_Italic.ttf); }
-  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F5EFE6; }
+  @font-face { font-family: F6; src: url(../../node_modules/@expo-google-fonts/rubik/600SemiBold/Rubik_600SemiBold.ttf); }
+  @font-face { font-family: F8; src: url(../../node_modules/@expo-google-fonts/rubik/800ExtraBold/Rubik_800ExtraBold.ttf); }
+  @font-face { font-family: F5; src: url(../../node_modules/@expo-google-fonts/rubik/500Medium/Rubik_500Medium.ttf); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F1F3F5; }
   .layer { position: absolute; inset: 0; overflow: hidden; }
   .full { position: absolute; left: 0; top: 0; }
   .dots { position: absolute; inset: -80px; background-size: 38px 38px; }
   .blob { position: absolute; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%; }
-  .star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #F2EBE0; }
+  .star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #F1F3F6; }
   #sun { position: absolute; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
-         background: radial-gradient(circle at 40% 38%, #FFD08A, #F4A259 45%, #E2553A 100%); box-shadow: 0 0 120px 40px rgba(244,162,89,.45); }
+         background: radial-gradient(circle at 40% 38%, #FFD08A, #F4A259 45%, #EE7A3C 100%); box-shadow: 0 0 120px 40px rgba(244,162,89,.45); }
   #moon { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
-          box-shadow: inset -34px 18px 0 0 #F2EBE0; filter: drop-shadow(0 0 30px rgba(242,235,224,.35)); transform: rotate(-20deg); }
+          box-shadow: inset -34px 18px 0 0 #F1F3F6; filter: drop-shadow(0 0 30px rgba(241,243,246,.35)); transform: rotate(-20deg); }
   .pills { position: absolute; left: 0; right: 0; top: 610px; display: flex; justify-content: center; gap: 30px; }
-  .pill { display: flex; align-items: center; gap: 14px; padding: 16px 38px 18px 28px; border: 3px solid #221D17; border-radius: 999px;
-          font: 50px F6; color: #221D17; background: #FFFCF7; box-shadow: 0 10px 28px rgba(58,42,24,.10); }
+  .pill { display: flex; align-items: center; gap: 14px; padding: 16px 38px 18px 28px; border: 3px solid #101317; border-radius: 999px;
+          font: 50px F6; color: #101317; background: #FFFFFF; box-shadow: 0 10px 28px rgba(16,19,23,.10); }
   .pill svg { width: 44px; height: 44px; overflow: visible; }
-  .corner { position: absolute; left: 64px; top: 44px; display: flex; align-items: center; gap: 16px; font: 50px F8; letter-spacing: -1px; }
-  .corner svg { width: 96px; height: 96px; }
+  .corner { position: absolute; left: 64px; top: 44px; display: flex; align-items: center; gap: 14px; font: 42px F8; letter-spacing: -1px; }
+  .corner svg { width: 78px; height: 78px; }
   .cap { position: absolute; top: 380px; width: 780px; }
   .cap .l { white-space: nowrap; font: 104px/1.0 F8; letter-spacing: -2px; }
   .cap .w { display: inline-block; margin-right: 0.24em; }
-  .cap .sub { margin-top: 30px; font: 40px/1.3 F6; white-space: normal; }
+  .cap .sub { margin-top: 30px; font: 36px/1.3 F6; white-space: normal; text-wrap: balance; }
   .pw { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-  .phone { position: absolute; left: -222px; top: -464px; width: 444px; height: 928px; border-radius: 66px; background: #0E0B09;
-           box-shadow: 0 40px 90px rgba(40,28,16,.36), inset 0 0 0 2px #3A3129; }
-  .screen { position: absolute; left: 14px; top: 14px; width: 416px; height: 900px; border-radius: 52px; overflow: hidden; background: #F5EFE6; }
+  .phone { position: absolute; left: -222px; top: -464px; width: 444px; height: 928px; border-radius: 66px; background: #0B0D10;
+           box-shadow: 0 40px 90px rgba(16,19,23,.36), inset 0 0 0 2px #323841; }
+  .screen { position: absolute; left: 14px; top: 14px; width: 416px; height: 900px; border-radius: 52px; overflow: hidden; background: #F1F3F5; }
   .screen img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .marks { position: absolute; left: 0; top: 0; overflow: visible; }
   .chip { position: absolute; display: flex; align-items: center; gap: 14px; height: 70px; padding: 0 30px 2px 24px; border-radius: 999px;
-          font: 32px F6; color: #F2EBE0; background: #1F1B16; border: 2px solid #39322A; white-space: nowrap; box-sizing: border-box; }
-  .chip i { width: 14px; height: 14px; border-radius: 50%; background: #F06A4D; }
+          font: 32px F6; color: #F1F3F6; background: #16191E; border: 2px solid #323841; white-space: nowrap; box-sizing: border-box; }
+  .chip i { width: 14px; height: 14px; border-radius: 50%; background: #FFCF33; }
   .end-meta { position: absolute; left: 0; right: 0; text-align: center; }
-  .btn { display: inline-block; padding: 20px 46px 24px; border-radius: 999px; background: #E2553A; color: #FFFCF7; font: 40px F8;
-         box-shadow: 0 14px 34px rgba(226,85,58,.35); }
+  .btn { display: inline-block; padding: 20px 46px 24px; border-radius: 999px; background: #FFC91F; color: #101317; font: 40px F8;
+         box-shadow: 0 14px 34px rgba(255,201,31,.4); }
 </style>
 </head>
 <body>
@@ -48,8 +48,8 @@
 <script>
 // Main part: continues from the intro's last frame, then cuts to the beat of the main track.
 // Day turns to night partway through (sun sets, moon rises) and the app is simply in dark mode after.
-const LIGHT = { text: INK, muted: '#7C7266' };
-const DARK = { text: '#F2EBE0', muted: '#A99F92' };
+const LIGHT = { text: INK, muted: '#59616D' };
+const DARK = { text: '#F1F3F6', muted: '#A0A8B4' };
 const FOOT = '../out/footage/';
 const K = 416 / 390; // app CSS px -> phone screen px
 
@@ -62,26 +62,28 @@ const PROMISES = ['Open source', 'No account', 'No ads'];
 // Feature beats: [from, to) in beats; clip seconds [trim, until] are squeezed into that span.
 // side = where the phone sits (the caption takes the other side). zooms are in clip seconds, app px.
 const SEQ = [
-  { name: 'quickadd', from: 0, to: 8, trim: 0.3, until: 8.4, side: 'R', title: ['Just type it.'], sub: 'Plain words become events.',
-    zooms: [{ at: 1.0, until: 5.0, s: 1.42, ax: 195, ay: 250 }] },
+  { name: 'quickadd', from: 0, to: 8, trim: 0.3, until: 8.1, side: 'R', title: ['Just type it.'], sub: 'Plain words become events.',
+    zooms: [{ at: 1.0, until: 5.6, s: 1.38, ax: 195, ay: 210 }] },
   { name: 'stamp', from: 8, to: 13, trim: 0.3, until: 3.9, side: 'L', title: ['One-tap', 'stamps.'], sub: 'Your regulars, dropped into any free slot.',
-    zooms: [{ at: 1.9, until: 3.9, s: 1.35, ax: 230, ay: 700 }] },
-  { name: 'pause', from: 13, to: 19, trim: 0.35, until: 7.8, side: 'R', title: ['Pause a repeat.'], sub: 'Skip a few weeks. It resumes on its own.',
-    zooms: [{ at: 5.9, until: 7.8, s: 1.3, ax: 195, ay: 560 }] },
+    zooms: [{ at: 2.0, until: 3.9, s: 1.35, ax: 230, ay: 700 }] },
+  { name: 'pause', from: 13, to: 19, trim: 0.35, until: 7.65, side: 'R', title: ['Pause a repeat.'], sub: 'Skip a few weeks. It resumes on its own.',
+    zooms: [{ at: 5.7, until: 7.65, s: 1.3, ax: 195, ay: 560 }] },
   // (sunset: beats 19-22)
-  { name: 'dnd', from: 22, to: 27, trim: 0.3, until: 4.8, side: 'L', dark: true, title: ['Do Not Disturb,', 'on a schedule.'], sub: 'Set it once, like an event.' },
-  { name: 'reminder', from: 27, to: 32, trim: 2.3, until: 7.5, side: 'R', dark: true, title: ['Reminders to', 'the minute.'], sub: 'Seven minutes before? Sure.',
-    zooms: [{ at: 3.2, until: 5.2, s: 1.3, ax: 195, ay: 700 }] },
-  { name: 'defaults', from: 32, to: 37, trim: 0.9, until: 5.8, side: 'L', dark: true, title: ['Calendars with', 'defaults.'], sub: 'New events inherit reminders, repeat and place.' },
-  { name: 'wheel', from: 37, to: 44, trim: 0.3, until: 9.2, side: 'R', dark: true, title: ['Any color.', 'Saved by name.'], sub: 'Pick it on the wheel, keep it as “Sunset”.',
-    zooms: [{ at: 1.2, until: 3.8, s: 1.3, ax: 195, ay: 640 }, { at: 7.3, until: 9.2, s: 1.3, ax: 150, ay: 420 }] },
+  { name: 'dnd', from: 22, to: 27, trim: 0.3, until: 4.9, side: 'L', dark: true, title: ['Do Not Disturb,', 'on a schedule.'], sub: 'Set it once, like an event.' },
+  { name: 'reminder', from: 27, to: 32, trim: 0.9, until: 6.0, side: 'R', dark: true, title: ['Reminders to', 'the minute.'], sub: 'Seven minutes before? Sure.',
+    zooms: [{ at: 1.8, until: 3.9, s: 1.3, ax: 195, ay: 660 }] },
+  { name: 'defaults', from: 32, to: 37, trim: 0.9, until: 5.7, side: 'L', dark: true, title: ['Calendars with', 'defaults.'], sub: 'New events inherit reminders, repeat and place.' },
+  { name: 'wheel', from: 37, to: 44, trim: 0.3, until: 9.35, side: 'R', dark: true, title: ['Any color.', 'Saved by name.'], sub: 'Pick it on the wheel, keep it as “Sunset”.',
+    zooms: [{ at: 1.0, until: 4.6, s: 1.3, ax: 195, ay: 640 }, { at: 7.4, until: 9.35, s: 1.3, ax: 150, ay: 520 }] },
+  // The four views, next to the feature chips.
+  { name: 'views', from: 44, to: 48, trim: 0.3, until: 3.6, side: 'R', dark: true, title: [], sub: '' },
 ];
 const SUNSET = [19, 22]; // beats: sun sets, moon rises; dark mode is on at the second
 const CHIPS_AT = 44;
 const END_AT = 48;
 const CHIPS = [
-  'Swipe between days', 'Four views', 'Drag to reschedule', 'Dark mode', 'Pause whole calendars', 'Quiet hours',
-  'All-day reminders', 'Event icons', 'Event list & filters', '20 named colors', 'Undo on stamps', 'Stays on your phone',
+  'Four views', 'Home-screen widgets', 'Drag to reschedule', 'Dark mode', 'Quiet hours', 'Alarms that ring',
+  'Search', 'Event icons', 'Share as .ics', 'Birthdays', 'Undo', 'Stays on your phone',
 ];
 const SIDE_X = { R: 1330, L: 590 };
 const CAP_X = { R: 170, L: 1010 }; // caption position when the phone is on that side
@@ -100,10 +102,10 @@ const els = {};
 // ---------- sky ----------
 // Sky colors (top, bottom) along the sunset: day -> golden -> dusk -> night.
 const SKY = [
-  [0, '#F5EFE6', '#F5EFE6'],
+  [0, '#F1F3F5', '#F1F3F5'],
   [0.35, '#F6D9B8', '#F2B48A'],
   [0.65, '#6E4A5E', '#C8735A'],
-  [1, '#15120F', '#1C1714'],
+  [1, '#0D0F12', '#16191E'],
 ];
 const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, k) => {
@@ -150,7 +152,7 @@ function phoneHTML(id, clips) {
       if (m.type !== 'mark') return;
       const r = m.rect;
       const cx = 14 + (r.x + r.w / 2) * K, cy = 14 + (r.y + r.h / 2) * K;
-      marks.push(`<path id="mk-${id}-${c.name}-${i}" d="${penEllipse(cx, cy, (r.w * K) / 2 + 22, (r.h * K) / 2 + 16)}" pathLength="1" fill="none" stroke="${TOMATO}" stroke-width="7" stroke-linecap="round" opacity="0"/>`);
+      marks.push(`<path id="mk-${id}-${c.name}-${i}" d="${penEllipse(cx, cy, (r.w * K) / 2 + 22, (r.h * K) / 2 + 16)}" pathLength="1" fill="none" stroke="${c.dark ? YELLOW_NIGHT : INK}" stroke-width="6" stroke-linecap="round" opacity="0"/>`);
     });
   }
   return `<div class="pw" id="pw${id}"><div class="phone" id="phone${id}"><div class="screen">
@@ -164,10 +166,10 @@ function build() {
   $('stage').innerHTML =
     `<div class="layer" id="sky"></div>${stars}<div id="sun"></div><div id="moon"></div>
      <div class="dots" id="dots"></div>
-     <div class="blob" id="blob1" style="background:radial-gradient(circle, rgba(226,85,58,.10), rgba(226,85,58,0) 65%)"></div>
-     <div class="blob" id="blob2" style="background:radial-gradient(circle, rgba(242,153,74,.10), rgba(242,153,74,0) 65%)"></div>` +
+     <div class="blob" id="blob1" style="background:radial-gradient(circle, rgba(255,201,31,.16), rgba(255,201,31,0) 65%)"></div>
+     <div class="blob" id="blob2" style="background:radial-gradient(circle, rgba(79,107,237,.08), rgba(79,107,237,0) 65%)"></div>` +
     `<div id="hero">${brandSVG('b', INK)}
-      <div class="pills">${PROMISES.map((p, i) => `<div class="pill" id="pill${i}"><svg viewBox="0 0 44 44"><path id="tick${i}" d="M7 24 L18 34 L38 9" pathLength="1" fill="none" stroke="${TOMATO}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>${p}</div>`).join('')}</div></div>` +
+      <div class="pills">${PROMISES.map((p, i) => `<div class="pill" id="pill${i}"><svg viewBox="0 0 44 44"><path id="tick${i}" d="M7 24 L18 34 L38 9" pathLength="1" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>${p}</div>`).join('')}</div></div>` +
     `<div class="corner" id="corner"><svg viewBox="0 0 1000 1000">${logoMark('cm')}</svg><span id="cornerWord">OpenCal</span></div>` +
     SEQ.map((c, i) => captionHTML(`cap${i}`, c, c.dark ? DARK : LIGHT, CAP_X[c.side])).join('') +
     captionHTML('capMore', { title: ['And much more.'], sub: '' }, DARK, CAP_X.R) +
@@ -177,8 +179,8 @@ function build() {
       <g transform="translate(960 300) scale(0.3) translate(-500 -500)" id="eLogoG">${logoMark('e')}</g>
       <text id="eWord" x="960" y="590" text-anchor="middle" font-family="F8" font-size="128" fill="${INK}" letter-spacing="-2">OpenCal</text>
     </svg>
-    <div class="end-meta" id="eTag" style="top:630px;font:44px F5i;color:#7C7266">The calendar that does more, and stays yours.</div>
-    <div class="end-meta" id="eMeta" style="top:730px;font:34px F6;color:${INK}">Open source · MIT · <span style="color:${TOMATO}">github.com/BoazCohenJ/OpenCal</span></div>
+    <div class="end-meta" id="eTag" style="top:630px;font:44px F5;color:#59616D">The calendar that does more, and stays yours.</div>
+    <div class="end-meta" id="eMeta" style="top:730px;font:34px F6;color:${INK}">Open source · MIT · <span>github.com/BoazCohenJ/OpenCal</span></div>
     <div class="end-meta" id="eBtn" style="top:820px"><span class="btn">Download for Android</span></div></div>`;
 
   for (const el of document.querySelectorAll('[id]')) els[el.id] = el;
@@ -221,7 +223,7 @@ function buildPoses() {
   move(D - 0.38, D + 0.02, P('R'), { ease: ease.outBack });
   for (let i = 1; i < SEQ.length; i++) {
     const tb = SEQ[i].start;
-    if (SEQ[i].name === 'dnd') continue; // handled by the sunset moves
+    if (SEQ[i].name === 'dnd' || SEQ[i].name === 'views') continue; // handled by the sunset and chips moves
     move(tb - 0.32, tb + 0.24, P(SEQ[i].side), { swing: SEQ[i].side === 'L' ? 1 : -1 });
   }
   // Sunset: the phone steps to the middle and watches the sky, then swings left as night falls.
@@ -344,7 +346,7 @@ async function seek(t) {
   const night = set * (1 - rise);
   const [top, bottom] = skyAt(set < 1 ? set : 1 - rise);
   els.sky.style.background = `linear-gradient(${top}, ${bottom})`;
-  els.dots.style.backgroundImage = `radial-gradient(circle, ${night > 0.5 ? `rgba(242,235,224,${0.06 * night})` : `rgba(34,29,23,${0.085 * (1 - night * 2)})`} 2px, transparent 2.4px)`;
+  els.dots.style.backgroundImage = `radial-gradient(circle, ${night > 0.5 ? `rgba(241,243,246,${0.06 * night})` : `rgba(16,19,23,${0.085 * (1 - night * 2)})`} 2px, transparent 2.4px)`;
   els.dots.style.transform = `translate(${(t * 16) % 38}px, ${(t * 9) % 38}px)`;
   els.blob1.style.left = `${1500 + 260 * Math.sin(t * 0.35)}px`;
   els.blob1.style.top = `${300 + 160 * Math.cos(t * 0.3)}px`;
@@ -411,7 +413,7 @@ async function seek(t) {
   const pose = poseAt(t);
   els.pwMain.style.transform = poseCSS(pose, Math.sin(t * 1.6) * 5);
   els.pwMain.style.display = t >= D - 0.4 && t < T.sunrise[0] + 0.65 ? '' : 'none';
-  els.phoneMain.style.boxShadow = `0 40px 90px rgba(${night > 0.5 ? '0,0,0,.6' : '40,28,16,.36'}), inset 0 0 0 2px #3A3129`;
+  els.phoneMain.style.boxShadow = `0 40px 90px rgba(${night > 0.5 ? '0,0,0,.6' : '40,28,16,.36'}), inset 0 0 0 2px #323841`;
 
   let zoom = { z: 1, ax: 195, ay: 422 };
   SEQ.forEach((c, i) => {
@@ -478,7 +480,7 @@ async function seek(t) {
 window.DURATION = T.end;
 window.CUES = CUES;
 window.MARKERS = { drop: D, beat: B };
-Promise.all(['600 38px F6', '800 96px F8', '500 44px F5i'].map((f) => document.fonts.load(f))).then(() => {
+Promise.all(['600 38px F6', '800 96px F8', '500 44px F5'].map((f) => document.fonts.load(f))).then(() => {
   build();
   window.seek = seek;
   return seek(0);

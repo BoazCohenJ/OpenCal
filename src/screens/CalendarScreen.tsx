@@ -1149,7 +1149,7 @@ export function CalendarScreen({ navigation, route }: ScreenProps<'Calendar'>) {
           <View style={[styles.draftBar, shadow]}>
             <View style={styles.draftTop}>
               <View style={styles.flex}>
-                <Text style={styles.draftDay}>{format(activeDraft.start, 'EEEE, MMM d')}</Text>
+                <Text style={styles.draftDay}>{format(activeDraft.start, 'EEE, MMM d')}</Text>
                 <Text style={styles.draftTime}>
                   {formatTime(activeDraft.start)} – {formatTime(activeDraft.end)} · {formatDuration(differenceInMinutes(activeDraft.end, activeDraft.start))}
                 </Text>

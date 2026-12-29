@@ -1,11 +1,11 @@
 # Promo video
 
-Renders the ~43 s OpenCal promo: an animated intro (shady guy in an alley), then real app footage in a moving phone frame cut to the beat of the music (captions, punch-in zooms, tomato-pen callouts, a three-phone montage), a light/dark flip, a feature-chip burst and an end card. Everything is HTML rendered frame by frame in headless Edge, so re-renders are identical.
+Renders the ~43 s OpenCal promo: an animated intro (shady guy in an alley), then real app footage in a moving phone frame cut to the beat of the music (captions, punch-in zooms, pen callouts), a sunset into dark mode, a feature-chip burst over the four views and an end card. Everything is HTML rendered frame by frame in headless Edge, so re-renders are identical.
 
 ```bash
 cd promo && npm install
 # 1. App footage (needs the web build running: npx expo start --web --port 8082)
-node record.js http://localhost:8082            # all clips + light/dark stills -> out/footage/
+node record.js http://localhost:8082            # all clips -> out/footage/
 # 2. Scenes -> video + sound-effect cues
 node render.js scenes/intro.html out/intro.mp4
 node render.js scenes/main.html out/main.mp4
@@ -20,6 +20,7 @@ node assemble.js
 - `record.js`: scripted interactions per clip (`CLIPS`), with seeded data from `demo-data.js`. `a.highlight(text)` logs a UI element's position so the scene circles it in pen. A few web-only touch quirks are worked around there (swipe-back navigation, the click that follows a long-press or a closing sheet).
 - `sfx.js`: synthesizes all sound effects (voice blips, whooshes, taps, pen) from the cues; no samples.
 - `assemble.js`: expects `music/intro.mp3` ("cool suspense pizzicato FULL" by MaherAlhilo) and `music/main.mp3` ("Light Tone" by SunSides), both from Pixabay under the Pixabay Content License. They're not committed; without them it mixes sound effects only.
-- `shots.js`: the older README screenshot script.
+- `shots.js`: takes the README and store screenshots from the same web build: `node shots.js http://localhost:8082`.
+- `clock.js`: the date the app believes it is in every clip and screenshot.
 
 Requires Microsoft Edge (for puppeteer-core) and ffmpeg (`D:\FFmpeg\bin` or on PATH).

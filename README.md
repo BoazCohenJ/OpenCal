@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>The 45-second tour</b> (sound on): Quick Add, stamps, pausing a repeat, scheduled Do Not Disturb,<br/>
+  <b>The 45-second tour</b> (sound on): typing an event, stamps, pausing a repeat, scheduled Do Not Disturb,<br/>
   reminders to the minute, calendar defaults and custom colors, all real footage from the app.
 </p>
 
@@ -106,7 +106,7 @@ npx eas-cli@latest build -p android --profile preview-arm64
 npx eas-cli@latest build -p android --profile preview
 ```
 
-Each GitHub release attaches two APKs: `OpenCal-X.Y.Z-arm64.apk` (the OTA build) and `OpenCal-X.Y.Z-fdroid-arm64.apk` (the F-Droid variant, with a clean app ID and no update library). Both have the same version and signing credentials per variant. Use the universal profile for devices without ARM64 support. The production AAB and F-Droid recipe builds retain support for all default architectures. These build changes require installing a new APK; they cannot reduce an already installed app through an over-the-air update.
+Each GitHub release attaches three APKs: `OpenCal-X.Y.Z-arm64.apk` and `OpenCal-X.Y.Z-x86_64.apk` (the OTA build), and `OpenCal-X.Y.Z-fdroid-arm64.apk` (the F-Droid variant, with a clean app ID and no update library). They have the same version and signing credentials per variant. Use the universal profile for older 32-bit devices. The production AAB and F-Droid recipe builds retain support for all default architectures. These build changes require installing a new APK; they cannot reduce an already installed app through an over-the-air update.
 
 `.easignore` excludes generated native folders, local validation builds, QA reports, server files and promo tooling from cloud build uploads. App assets and local native modules remain included.
 
