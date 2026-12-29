@@ -5,7 +5,7 @@ import { createStyles, radius, shadow, spacing } from '../theme';
 import { useDesktop } from '../utils/desktop';
 import { Icon, type IconName } from './Icon';
 
-interface ToastOptions {
+export interface ToastOptions {
   message: string;
   icon?: IconName;
   actionLabel?: string;

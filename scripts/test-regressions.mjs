@@ -51,13 +51,19 @@ found('ICS RDATE additional occurrences are dropped', { expected: 3, actual: rda
 function loadCommonJs(relative, dependencies = {}, globals = {}) {
   const source = ts.transpileModule(readFileSync(`${root}/${relative}`, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  vm.runInNewContext(source, { exports, require: (name) => name in dependencies ? dependencies[name] : name === './syncEqual' ? loadCommonJs('src/services/syncEqual.ts') : require(name), console, Date, URL, Buffer, setTimeout, clearTimeout, AbortController, ...globals }, { filename: relative });
+  const resolveLocal = (name) => {
+    if (name in dependencies) return dependencies[name];
+    if (name === './syncEqual') return loadCommonJs('src/services/syncEqual.ts', dependencies, globals);
+    if (name === './databaseSchema') return loadCommonJs('src/services/databaseSchema.ts', dependencies, globals);
+    return require(name);
+  };
+  vm.runInNewContext(source, { exports, require: resolveLocal, console, Date, URL, Buffer, setTimeout, clearTimeout, AbortController, ...globals }, { filename: relative });
   return exports;
 }
 const storage = new Map();
 const db = loadCommonJs('src/services/database.web.ts', {}, { window: { localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) } } });
 db.saveCalendar(calendar);
-const bulkSource = readFileSync(`${root}/src/screens/CalendarScreen.tsx`, 'utf8').replace(/\r\n/g, '\n');
+const bulkSource = readFileSync(`${root}/src/screens/calendar/useEventActions.ts`, 'utf8').replace(/\r\n/g, '\n');
 const start = bulkSource.indexOf('(plain: Event[], repeating: RepeatItem[], choices: RepeatDeleteChoice[]) => {');
 const stop = bulkSource.indexOf('\n    },\n    [deleteEvents, saveEvents, showToast]', start);
 assert(start > 0 && stop > start);

@@ -2,65 +2,23 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, InteractionManager } from 'react-native';
 import type { Birthday } from '../models/Birthday';
 import type { Calendar } from '../models/Calendar';
-import type { Event } from '../models/Event';
-import {
-  normalizeNotificationPrefs,
-  type NotificationPrefs,
-} from '../models/NotificationPrefs';
 import type { ColorRule } from '../models/ColorRule';
+import type { Event } from '../models/Event';
+import { normalizeNotificationPrefs, type NotificationPrefs } from '../models/NotificationPrefs';
 import type { SavedColor } from '../models/SavedColor';
 import type { EventTemplate } from '../models/Template';
 import { APP_VERSION } from '../services/appInfo';
 import { createBackup, type Backup } from '../services/backup';
 import { BIRTHDAYS_CALENDAR_ID, expandBirthdays } from '../services/birthdays';
 import * as db from '../services/database';
-import { isFloating, migrateLegacyAllDay, withStoredTimes } from '../services/eventTimes';
+import { withStoredTimes } from '../services/eventTimes';
 import { rescheduleReminders, type ScheduleResult } from '../services/notifications';
 import { expandEvents, getEffectiveColor, type Occurrence } from '../services/occurrences';
-import { syncEqual } from '../services/syncEqual';
-import {
-  BIRTHDAYS_KEY,
-  COLOR_RULES_KEY,
-  FLOATING_DEFAULT_KEY,
-  DEFAULT_EVENT_MINUTES_KEY,
-  DEFAULT_CALENDAR_KEY,
-  HIDDEN_CALENDARS_KEY,
-  NOTIFICATION_PREFS_KEY,
-  ONBOARDING_DONE_KEY,
-  SAVED_COLORS_KEY,
-  SHOW_ALL_EVENTS_KEY,
-  THEME_MODE_KEY,
-} from '../services/settingKeys';
+import { BIRTHDAYS_KEY, COLOR_RULES_KEY, HIDDEN_CALENDARS_KEY, NOTIFICATION_PREFS_KEY, SAVED_COLORS_KEY } from '../services/settingKeys';
 import type { ThemeMode } from '../theme';
-import { deviceTimeZone, isFloatingISO } from '../utils/dates';
 import { newId } from '../utils/id';
-
-/** The order loadEvents gives: by stored start. */
-const byStart = (a: Event, b: Event): number => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0);
-/**
- * `fresh`, reusing the objects in `prev` that haven't changed (and `prev` itself when nothing did).
- * Unchanged events keep the repeats already worked out for them (see expandEvent), and an unchanged
- * list doesn't re-render anything.
- */
-function keepUnchanged<T extends { id: string }>(prev: T[], fresh: T[]): T[] {
-  const byId = new Map(prev.map((x) => [x.id, x]));
-  let same = prev.length === fresh.length;
-  const next = fresh.map((x, i) => {
-    const old = byId.get(x.id);
-    if (old && syncEqual(old, x)) {
-      if (prev[i] !== old) same = false;
-      return old;
-    }
-    same = false;
-    return x;
-  });
-  return same ? prev : next;
-}
-
-const DEFAULT_CALENDARS = [
-  { name: 'Personal', color: '#4F6BED' },
-  { name: 'Work', color: '#F2994A' },
-];
+import { byStart, DEFAULT_CALENDARS, keepUnchanged, loadInitialData } from './calendarInitialData';
+import { useCalendarSettings } from './useCalendarSettings';
 
 export interface ImportSummary {
   calendars: number;
@@ -152,84 +110,6 @@ export const useCalendarContext = (): CalendarContextValue => {
   return ctx;
 };
 
-interface InitialData {
-  calendars: Calendar[];
-  events: Event[];
-  templates: EventTemplate[];
-  hiddenCalendarIds: string[];
-  themeMode: ThemeMode;
-  notificationPrefs: NotificationPrefs;
-  savedColors: SavedColor[];
-  colorRules: ColorRule[];
-  birthdays: Birthday[];
-  floatingByDefault: boolean;
-  defaultEventMinutes: number;
-  showAllEvents: boolean;
-  savedDefaultCalendarId: string | null;
-  onboardingDone: boolean;
-}
-
-/** Opens (and if needed seeds) the database synchronously; runs once, before the first render. */
-function loadInitialData(): { data: InitialData; error: null } | { data: null; error: string } {
-  try {
-    db.initDatabase();
-    let calendars = db.loadCalendars();
-    if (calendars.length === 0) {
-      DEFAULT_CALENDARS.forEach((c, i) =>
-        db.saveCalendar({ id: newId(), name: c.name, color: c.color, sortOrder: i, pauseWindows: [] }),
-      );
-      calendars = db.loadCalendars();
-    }
-    // All-day events used to be stored as UTC instants, which shifted them by a day abroad. Store
-    // them as wall-clock times, recovering each date from the zone it was created in (not the
-    // phone's current one, in case the update is first opened while travelling).
-    let events = db.loadEvents();
-    const oldAllDay = events.filter((e) => e.isAllDay && !isFloatingISO(e.startDate));
-    if (oldAllDay.length) {
-      db.saveEvents(oldAllDay.map(migrateLegacyAllDay));
-      events = db.loadEvents();
-    }
-    // Fixed events from before time zones were stored belong to the phone's zone at the time.
-    const zoneless = events.filter((e) => !isFloating(e) && !e.timeZone);
-    if (zoneless.length && deviceTimeZone()) {
-      db.saveEvents(zoneless.map((e) => withStoredTimes(e, false)));
-      events = db.loadEvents();
-    }
-    const templates = db.loadTemplates();
-    const birthdays = db.getSetting<Birthday[]>(BIRTHDAYS_KEY, []);
-    let onboardingDone = db.getSetting<boolean>(ONBOARDING_DONE_KEY, false);
-    // People who used OpenCal before the tour existed skip it: anything of theirs is already here.
-    if (!onboardingDone && (events.length || templates.length || birthdays.length || db.getSetting('syncServer', null))) {
-      db.setSetting(ONBOARDING_DONE_KEY, true);
-      onboardingDone = true;
-    }
-    return {
-      error: null,
-      data: {
-        calendars,
-        events,
-        templates,
-        onboardingDone,
-        hiddenCalendarIds: db.getSetting<string[]>(HIDDEN_CALENDARS_KEY, []),
-        themeMode: db.getSetting<ThemeMode>(THEME_MODE_KEY, 'system'),
-        savedColors: db.getSetting<SavedColor[]>(SAVED_COLORS_KEY, []),
-        colorRules: db.getSetting<ColorRule[]>(COLOR_RULES_KEY, []),
-        birthdays,
-        floatingByDefault: db.getSetting<boolean>(FLOATING_DEFAULT_KEY, false),
-        defaultEventMinutes: db.getSetting<number>(DEFAULT_EVENT_MINUTES_KEY, 60),
-        showAllEvents: db.getSetting<boolean>(SHOW_ALL_EVENTS_KEY, false),
-        savedDefaultCalendarId: db.getSetting<string | null>(DEFAULT_CALENDAR_KEY, null),
-        notificationPrefs: normalizeNotificationPrefs(
-          db.getSetting<Partial<NotificationPrefs> | null>(NOTIFICATION_PREFS_KEY, null),
-        ),
-      },
-    };
-  } catch (e) {
-    console.error('Failed to open the calendar database', e);
-    return { data: null, error: e instanceof Error ? e.message : String(e) };
-  }
-}
-
 export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const [initial] = useState(loadInitialData);
   // The database is synchronous, so data is ready on the first render.
@@ -238,19 +118,27 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   const [calendars, setCalendars] = useState<Calendar[]>(initial.data?.calendars ?? []);
   const [events, setEvents] = useState<Event[]>(initial.data?.events ?? []);
   const [templates, setTemplates] = useState<EventTemplate[]>(initial.data?.templates ?? []);
-  const [hiddenCalendarIds, setHiddenCalendarIds] = useState<string[]>(initial.data?.hiddenCalendarIds ?? []);
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(
-    () => initial.data?.notificationPrefs ?? normalizeNotificationPrefs(null),
-  );
   const [reminderStatus, setReminderStatus] = useState<ScheduleResult | null>(null);
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(initial.data?.themeMode ?? 'system');
-  const [savedColors, setSavedColors] = useState<SavedColor[]>(initial.data?.savedColors ?? []);
-  const [colorRules, setColorRules] = useState<ColorRule[]>(initial.data?.colorRules ?? []);
-  const [birthdays, setBirthdays] = useState<Birthday[]>(initial.data?.birthdays ?? []);
-  const [floatingByDefault, setFloatingByDefaultState] = useState(initial.data?.floatingByDefault ?? false);
-  const [defaultEventMinutes, setDefaultEventMinutesState] = useState(initial.data?.defaultEventMinutes ?? 60);
-  const [showAllEvents, setShowAllEventsState] = useState(initial.data?.showAllEvents ?? false);
-  const [savedDefaultCalendarId, setSavedDefaultCalendarId] = useState<string | null>(initial.data?.savedDefaultCalendarId ?? null);
+  const settings = useCalendarSettings(initial.data);
+  const {
+    hiddenCalendarIds,
+    setHiddenCalendarIds,
+    notificationPrefs,
+    setNotificationPrefs,
+    themeMode,
+    setThemeMode,
+    savedColors,
+    setSavedColors,
+    colorRules,
+    setColorRules,
+    birthdays,
+    setBirthdays,
+    floatingByDefault,
+    defaultEventMinutes,
+    showAllEvents,
+    savedDefaultCalendarId,
+  } = settings;
+
   const defaultCalendarId =
     calendars.find((c) => c.id === savedDefaultCalendarId)?.id ?? calendars.find((c) => c.name === 'Personal')?.id ?? calendars[0]?.id ?? '';
 
@@ -345,116 +233,6 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready, error, refreshReminders]);
 
-  const setThemeMode = useCallback((mode: ThemeMode) => {
-    db.setSetting(THEME_MODE_KEY, mode);
-    setThemeModeState(mode);
-  }, []);
-
-  const [onboardingDone, setOnboardingDone] = useState(initial.data?.onboardingDone ?? true);
-  const completeOnboarding = useCallback(() => {
-    db.setSetting(ONBOARDING_DONE_KEY, true);
-    setOnboardingDone(true);
-  }, []);
-
-  const saveColor = useCallback((name: string, hex: string) => {
-    setSavedColors((prev) => {
-      const upper = hex.toUpperCase();
-      const existing = prev.find((c) => c.hex === upper);
-      const next = existing
-        ? prev.map((c) => (c.id === existing.id ? { ...c, name } : c))
-        : [...prev, { id: newId(), name, hex: upper }];
-      db.setSetting(SAVED_COLORS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const deleteSavedColor = useCallback((id: string) => {
-    setSavedColors((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      db.setSetting(SAVED_COLORS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const saveColorRule = useCallback((rule: ColorRule) => {
-    setColorRules((prev) => {
-      const next = prev.some((r) => r.id === rule.id) ? prev.map((r) => (r.id === rule.id ? rule : r)) : [...prev, rule];
-      db.setSetting(COLOR_RULES_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const deleteColorRule = useCallback((id: string) => {
-    setColorRules((prev) => {
-      const next = prev.filter((r) => r.id !== id);
-      db.setSetting(COLOR_RULES_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const moveColorRule = useCallback((id: string, direction: -1 | 1) => {
-    setColorRules((prev) => {
-      const from = prev.findIndex((r) => r.id === id);
-      const to = from + direction;
-      if (from < 0 || to < 0 || to >= prev.length) return prev;
-      const next = [...prev];
-      [next[from], next[to]] = [next[to]!, next[from]!];
-      db.setSetting(COLOR_RULES_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const setFloatingByDefault = useCallback((value: boolean) => {
-    db.setSetting(FLOATING_DEFAULT_KEY, value);
-    setFloatingByDefaultState(value);
-  }, []);
-  const setShowAllEvents = useCallback((value: boolean) => {
-    db.setSetting(SHOW_ALL_EVENTS_KEY, value);
-    setShowAllEventsState(value);
-  }, []);
-
-  const setDefaultEventMinutes = useCallback((minutes: number) => {
-    db.setSetting(DEFAULT_EVENT_MINUTES_KEY, minutes);
-    setDefaultEventMinutesState(minutes);
-  }, []);
-
-  const setDefaultCalendarId = useCallback((id: string) => {
-    db.setSetting(DEFAULT_CALENDAR_KEY, id);
-    setSavedDefaultCalendarId(id);
-  }, []);
-
-  const saveBirthday = useCallback((birthday: Birthday) => {
-    setBirthdays((prev) => {
-      const next = [...prev.filter((b) => b.id !== birthday.id), birthday].sort((a, b) => a.name.localeCompare(b.name));
-      db.setSetting(BIRTHDAYS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const deleteBirthday = useCallback((id: string) => {
-    setBirthdays((prev) => {
-      const next = prev.filter((b) => b.id !== id);
-      db.setSetting(BIRTHDAYS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const updateNotificationPrefs = useCallback((patch: Partial<NotificationPrefs>) => {
-    setNotificationPrefs((prev) => {
-      const next = normalizeNotificationPrefs({ ...prev, ...patch });
-      db.setSetting(NOTIFICATION_PREFS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const toggleCalendarVisibility = useCallback((id: string) => {
-    setHiddenCalendarIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      db.setSetting(HIDDEN_CALENDARS_KEY, next);
-      return next;
-    });
-  }, []);
-
   const saveCalendar = useCallback((calendar: Calendar) => {
     db.saveCalendar(calendar);
     const calendarsNow = db.loadCalendars();
@@ -473,7 +251,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [],
+    [setHiddenCalendarIds],
   );
 
   /**
@@ -496,7 +274,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     setBirthdays(db.getSetting<Birthday[]>(BIRTHDAYS_KEY, []));
     setSavedColors(db.getSetting<SavedColor[]>(SAVED_COLORS_KEY, []));
     setColorRules(db.getSetting<ColorRule[]>(COLOR_RULES_KEY, []));
-  }, []);
+  }, [setBirthdays, setSavedColors, setColorRules]);
 
   const saveEvent = useCallback(
     (event: Event) => {
@@ -636,7 +414,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
         birthdays: backup.birthdays.length,
       };
     },
-    [calendars, birthdays, savedColors, colorRules, setThemeMode],
+    [calendars, birthdays, savedColors, colorRules, setBirthdays, setSavedColors, setColorRules, setHiddenCalendarIds, setNotificationPrefs, setThemeMode],
   );
 
   const importEvents = useCallback(
@@ -684,7 +462,7 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
       templates,
       allTags,
       visibleCalendarIds,
-      toggleCalendarVisibility,
+      toggleCalendarVisibility: settings.toggleCalendarVisibility,
       saveCalendar,
       deleteCalendarWithPlan,
       saveEvent,
@@ -697,28 +475,28 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
       getEffectiveColor: effectiveColor,
       themeMode,
       setThemeMode,
-      onboardingDone,
-      completeOnboarding,
+      onboardingDone: settings.onboardingDone,
+      completeOnboarding: settings.completeOnboarding,
       savedColors,
-      saveColor,
-      deleteSavedColor,
+      saveColor: settings.saveColor,
+      deleteSavedColor: settings.deleteSavedColor,
       colorRules,
-      saveColorRule,
-      deleteColorRule,
-      moveColorRule,
+      saveColorRule: settings.saveColorRule,
+      deleteColorRule: settings.deleteColorRule,
+      moveColorRule: settings.moveColorRule,
       floatingByDefault,
-      setFloatingByDefault,
+      setFloatingByDefault: settings.setFloatingByDefault,
       defaultEventMinutes,
-      setDefaultEventMinutes,
+      setDefaultEventMinutes: settings.setDefaultEventMinutes,
       showAllEvents,
-      setShowAllEvents,
+      setShowAllEvents: settings.setShowAllEvents,
       defaultCalendarId,
-      setDefaultCalendarId,
+      setDefaultCalendarId: settings.setDefaultCalendarId,
       birthdays,
-      saveBirthday,
-      deleteBirthday,
+      saveBirthday: settings.saveBirthday,
+      deleteBirthday: settings.deleteBirthday,
       notificationPrefs,
-      updateNotificationPrefs,
+      updateNotificationPrefs: settings.updateNotificationPrefs,
       reminderStatus,
       refreshReminders,
       createBackupFile,
@@ -729,10 +507,11 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready, error, calendars, calendarsById, events, templates, allTags, visibleCalendarIds,
-      toggleCalendarVisibility, saveCalendar, deleteCalendarWithPlan, saveEvent, saveEvents, deleteEvent, deleteEvents,
-      saveTemplate, deleteTemplate, moveTemplate, effectiveColor, themeMode, setThemeMode, onboardingDone, completeOnboarding, savedColors, saveColor, deleteSavedColor,
-      colorRules, saveColorRule, deleteColorRule, moveColorRule, floatingByDefault, setFloatingByDefault, defaultEventMinutes, setDefaultEventMinutes, showAllEvents, setShowAllEvents, defaultCalendarId, setDefaultCalendarId, birthdays, saveBirthday, deleteBirthday, notificationPrefs, updateNotificationPrefs,
-      reminderStatus, refreshReminders, createBackupFile, importBackup, reloadSyncedData, importEvents, getOccurrences,
+      settings, saveCalendar, deleteCalendarWithPlan, saveEvent, saveEvents, deleteEvent, deleteEvents,
+      saveTemplate, deleteTemplate, moveTemplate, effectiveColor, themeMode, setThemeMode, savedColors, colorRules,
+      floatingByDefault, defaultEventMinutes, showAllEvents,
+      defaultCalendarId, birthdays, notificationPrefs, reminderStatus, refreshReminders, createBackupFile, importBackup,
+      reloadSyncedData, importEvents, getOccurrences,
     ],
   );
 
