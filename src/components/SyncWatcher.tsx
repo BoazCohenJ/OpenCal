@@ -1,8 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { AppState, InteractionManager } from 'react-native';
+import { AppState } from 'react-native';
 import { useCalendarContext } from '../context/CalendarContext';
 import { getInboxCount, refreshInboxCount, subscribeInboxCount } from '../services/inbox';
 import { getSyncConfig, getSyncStatus, subscribeSyncStatus, syncNow, type SyncStatus } from '../services/sync';
+import { whenIdle } from '../utils/idle';
 
 /** How long after a local edit to sync, so a burst of edits goes out together. */
 const EDIT_DEBOUNCE_MS = 3000;
@@ -39,21 +40,10 @@ export function SyncWatcher() {
   const seenVersion = useRef(dataVersion);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let task: { cancel: () => void } | undefined;
-    const cancel = () => {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      task?.cancel();
-      task = undefined;
-    };
+    let cancel: (() => void) | undefined;
     const schedule = (delayMs: number) => {
-      cancel();
-      timer = setTimeout(() => {
-        task = InteractionManager.runAfterInteractions(() => {
-          void syncIfSetUp();
-        });
-      }, delayMs);
+      cancel?.();
+      cancel = whenIdle(() => void syncIfSetUp(), delayMs, 3000);
     };
     lastForegroundSync.current = Date.now();
     schedule(400);
@@ -63,7 +53,7 @@ export function SyncWatcher() {
       schedule(400);
     });
     return () => {
-      cancel();
+      cancel?.();
       sub.remove();
     };
   }, []);

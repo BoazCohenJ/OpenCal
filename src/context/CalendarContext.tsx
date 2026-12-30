@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, InteractionManager } from 'react-native';
+import { AppState } from 'react-native';
 import type { Birthday } from '../models/Birthday';
 import type { Calendar } from '../models/Calendar';
 import type { Event } from '../models/Event';
@@ -33,6 +33,7 @@ import {
 } from '../services/settingKeys';
 import type { ThemeMode } from '../theme';
 import { deviceTimeZone, isFloatingISO } from '../utils/dates';
+import { whenIdle } from '../utils/idle';
 import { newId } from '../utils/id';
 
 /** The order loadEvents gives: by stored start. */
@@ -302,45 +303,31 @@ export function CalendarProvider({ children }: { children: React.ReactNode }) {
   // is fine: it only happens once reminders actually exist, and the OS shows the prompt at most once.
   useEffect(() => {
     if (!ready || error) return;
-    let task: { cancel: () => void } | undefined;
-    // Planning expands every event with a reminder, so let startup animations and taps finish first.
-    const id = setTimeout(() => {
-      task = InteractionManager.runAfterInteractions(() => {
+    // Planning expands every event with a reminder, so let startup and taps finish first.
+    return whenIdle(
+      () => {
         remindersPlanned.current = true;
         void refreshReminders({ askPermission: true });
-      });
-    }, 800);
-    return () => {
-      clearTimeout(id);
-      task?.cancel();
-    };
+      },
+      800,
+      3000,
+    );
   }, [ready, error, events, calendarsById, notificationPrefs, refreshReminders]);
 
   // Only the next `horizonDays` are queued, so top the queue up (and pick up permission changes
   // made in system settings) whenever the app returns to the foreground — after initial taps settle.
   useEffect(() => {
     if (!ready || error) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let task: { cancel: () => void } | undefined;
-    const cancel = () => {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      task?.cancel();
-      task = undefined;
-    };
+    let cancel: (() => void) | undefined;
     const sub = AppState.addEventListener('change', (state) => {
-      cancel();
+      cancel?.();
       // Android reports 'active' right after a cold start too; skip it so planning waits for the first frame.
       if (state === 'active' && remindersPlanned.current) {
-        timer = setTimeout(() => {
-          task = InteractionManager.runAfterInteractions(() => {
-            void refreshReminders();
-          });
-        }, 500);
+        cancel = whenIdle(() => void refreshReminders(), 500, 3000);
       }
     });
     return () => {
-      cancel();
+      cancel?.();
       sub.remove();
     };
   }, [ready, error, refreshReminders]);

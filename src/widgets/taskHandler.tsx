@@ -1,5 +1,7 @@
+import { AppState } from 'react-native';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { getWidgetPage, setWidgetPage, setWidgetSettings } from './data';
+import { markWidgetsStale } from './homeScreen';
 import { renderCalendarWidget } from './render';
 
 /** Runs in the background whenever Android asks a widget to draw, or one of its buttons is tapped. */
@@ -7,6 +9,11 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
   if (widgetAction === 'WIDGET_DELETED') {
     setWidgetPage(widgetInfo.widgetId, null);
     setWidgetSettings(widgetInfo.widgetId, null);
+    return;
+  }
+  // Android's regular redraw came while the app is open: it would hold up the app's animations.
+  if (widgetAction === 'WIDGET_UPDATE' && AppState.currentState === 'active') {
+    markWidgetsStale();
     return;
   }
   if (widgetAction === 'WIDGET_CLICK') {

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ScreenProps } from '../navigation/types';
-import { refreshWidget } from '../widgets/homeScreen';
+import { markWidgetsStale } from '../widgets/homeScreen';
 import { WidgetSettingsForm } from '../widgets/WidgetSettingsForm';
 
 /**
@@ -16,7 +16,7 @@ export function WidgetSettingsScreen({ navigation, route }: ScreenProps<'WidgetS
       widgetId={widgetId}
       onCancel={() => navigation.goBack()}
       onSaved={() => {
-        void refreshWidget(widgetName, widgetId);
+        markWidgetsStale();
         navigation.goBack();
       }}
     />

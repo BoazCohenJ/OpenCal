@@ -1,29 +1,59 @@
-import { getWidgetInfo, requestPinWidget, requestWidgetUpdate, requestWidgetUpdateById, type WidgetInfo } from 'react-native-android-widget';
+import { AppState } from 'react-native';
+import { getWidgetInfo, requestPinWidget, requestWidgetUpdateById } from 'react-native-android-widget';
 import { renderCalendarWidget, WIDGET_NAMES } from './render';
 
 export const widgetsSupported = true;
 
-let turn: Promise<unknown> = Promise.resolve();
+/** Something the widgets show has changed since they were last drawn. */
+let stale = false;
+let drawing = false;
+
+const appOpen = () => AppState.currentState === 'active';
 
 /**
- * Draws widgets one at a time, each in its own task after the previous one, so taps and frames
- * get handled in between instead of waiting for every widget on the home screen.
+ * Redraws every OpenCal widget once the app is out of sight (or now, if it already is).
+ *
+ * The widget library draws on React Native's native modules thread, which also carries every
+ * animation command. A widget with a long list takes seconds, and until it's done a swipe, a sheet or
+ * a slide in the app stays where it is and then plays late. Nobody sees the widgets while the app is
+ * open, so they wait.
  */
-function renderInTurn(info: WidgetInfo) {
-  const run = turn.then(() => new Promise((resolve) => setTimeout(resolve, 16))).then(() => renderCalendarWidget(info));
-  turn = run.catch(() => undefined);
-  return run;
+export function markWidgetsStale(): void {
+  stale = true;
+  if (!appOpen()) void drawStaleWidgets();
 }
 
-/** Redraws every OpenCal widget on the home screen, e.g. after an edit in the app. */
-export async function refreshWidgets(): Promise<void> {
-  await Promise.all(
-    WIDGET_NAMES.map((widgetName) =>
-      requestWidgetUpdate({ widgetName, renderWidget: renderInTurn }).catch((error: unknown) =>
-        console.warn(`Couldn't update the ${widgetName} widget`, error),
-      ),
-    ),
-  );
+/** Redraws the widgets when leaving the app, if anything changed. */
+export function watchAppLeave(): void {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background') void drawStaleWidgets();
+  });
+}
+
+/** One at a time, stopping between two when the app is opened again. No timers: they don't run in the background. */
+async function drawStaleWidgets(): Promise<void> {
+  if (drawing) return;
+  drawing = true;
+  try {
+    while (stale && !appOpen()) {
+      stale = false;
+      for (const widgetName of WIDGET_NAMES) {
+        for (const widgetId of await placedWidgetIds(widgetName)) {
+          if (appOpen()) {
+            stale = true;
+            return;
+          }
+          await requestWidgetUpdateById({ widgetName, widgetId, renderWidget: renderCalendarWidget }).catch((error: unknown) =>
+            console.warn(`Couldn't update the ${widgetName} widget`, error),
+          );
+          // The drawing itself is only queued by now; an answer from the same thread means it's done.
+          await placedWidgetIds(widgetName);
+        }
+      }
+    }
+  } finally {
+    drawing = false;
+  }
 }
 
 /** Asks the launcher to place a widget; false when it can't (then it's added from the launcher's widget list). */
@@ -42,11 +72,4 @@ export async function placedWidgetIds(widgetName: string): Promise<number[]> {
   } catch {
     return [];
   }
-}
-
-/** Redraws one widget, e.g. after its settings changed. */
-export async function refreshWidget(widgetName: string, widgetId: number): Promise<void> {
-  await requestWidgetUpdateById({ widgetName, widgetId, renderWidget: renderInTurn }).catch((error: unknown) =>
-    console.warn(`Couldn't update the ${widgetName} widget`, error),
-  );
 }
